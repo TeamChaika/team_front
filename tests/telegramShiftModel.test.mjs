@@ -36,19 +36,36 @@ test("incomplete or expired venue does not turn missing values into zero", () =>
   assert.equal(isTelegramShiftOverview({ ...overview, venues: [{ ...overview.venues[0], open: mode(0, NaN, 0) }] }), false);
 });
 
-test("confirmed cash shift closure excludes carried-over open orders from totals and freshness", () => {
+test("confirmed cash shift closure keeps overall totals without counting carried-over orders", () => {
   const open = {
     ...mode(1, 300, 0), state: "cash_shift_closed", asOf: "2026-11-30T16:00:00+03:00",
     lastKnown: { asOf: "2026-11-30T14:00:00+03:00", count: 1, total: 300 },
   };
-  const closed = { ...overview, venues: [{ ...overview.venues[0], open }] };
+  const closed = { ...overview, venues: [overview.venues[1], { ...overview.venues[0], open }] };
   assert.equal(isTelegramShiftOverview(closed), true);
-  assert.equal(telegramShiftTotals(closed, "all").open, null);
+  const totals = telegramShiftTotals(closed, "all");
+  assert.deepEqual(totals.open, { count: 1, total: 300, discount: 0 });
+  assert.equal(totals.expected, 1100);
+  assert.equal(totals.count, 3);
+  assert.deepEqual(telegramShiftTotals(closed, "a").open, { count: 0, total: 0, discount: 0 });
   assert.equal(telegramShiftLatest(closed.venues), closed.venues[0].closed.asOf);
 
-  const confirmedEmpty = { ...closed, venues: [{ ...closed.venues[0], open: { ...open, count: 0, total: 0 } }] };
+  const confirmedEmpty = { ...closed, venues: [{ ...closed.venues[1], open: { ...open, count: 0, total: 0 } }] };
   assert.equal(telegramShiftTotals(confirmedEmpty, "all").open.total, 0);
   assert.equal(telegramShiftLatest(confirmedEmpty.venues), open.asOf);
+});
+
+test("a disconnected register keeps historical amounts out of current totals and freshness", () => {
+  const [first, second] = overview.venues;
+  const asOf = "2026-11-30T16:00:00+03:00";
+  const disconnected = { ...overview, venues: [first, { ...second, open: {
+    ...second.open, state: "error", asOf, lastKnown: { asOf, count: 1, total: 300 },
+  } }] };
+  const totals = telegramShiftTotals(disconnected, "all");
+  assert.equal(totals.open, null);
+  assert.equal(totals.count, null);
+  assert.equal(totals.closed.count, 2);
+  assert.equal(telegramShiftLatest(disconnected.venues), first.closed.asOf);
 });
 
 test("poll interval uses server value only when valid", () => {
