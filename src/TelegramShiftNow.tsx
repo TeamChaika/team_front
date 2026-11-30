@@ -65,22 +65,30 @@ const stateText: Record<string, string> = {
   waiting: "Ожидаем обновление", error: "Не удалось обновить", unconfigured: "Источник не настроен",
 };
 function ModeCell({ mode, kind }: { mode: TelegramShiftMode; kind: ShiftMode }) {
-  const current = telegramShiftModeCurrent(mode);
-  const cashShiftClosed = kind === "open" && isCashShiftClosed(mode);
+  const label = kind === "open" ? "Открытые" : "Закрытые";
+  if (kind === "open" && isCashShiftClosed(mode)) {
+    return <span className="shift-venue-row">
+      <span className="shift-venue-label">{label}</span>
+      <b>Смена закрыта</b>
+    </span>;
+  }
+  const current = telegramShiftModeCurrent(mode, kind);
   const lastKnown = kind === "open" ? shiftLastKnown(mode, current) : undefined;
-  const status = cashShiftClosed ? "Кассовая смена закрыта"
-    : mode.expired ? "Данные устарели" : stateText[mode.state];
-  const updated = !lastKnown && !mode.expired && (!cashShiftClosed || current) ? time(mode.asOf) : null;
-  const orderCount = lastKnown?.count ?? (cashShiftClosed && !current ? null : mode.count);
-  const amount = lastKnown ? money(lastKnown.total) : current ? money(mode.total) : cashShiftClosed ? "—"
+  const status = mode.expired ? "Данные устарели" : stateText[mode.state];
+  const updated = !mode.expired ? time(mode.asOf) : null;
+  const orderCount = lastKnown?.count ?? mode.count;
+  const amount = lastKnown ? money(lastKnown.total) : current ? money(mode.total)
     : mode.expired || mode.count == null ? "Нет данных" : "Неполные данные";
   return <span className="shift-venue-row">
-    <span className="shift-venue-label">{kind === "open" ? "Открытые" : "Закрытые"}{orderCount != null && <span>{count(orderCount)}</span>}</span>
+    <span className="shift-venue-label">{label}{orderCount != null && <span>{count(orderCount)}</span>}</span>
     <b>{amount}</b>
     <small className="shift-venue-status">
-      {updated && <time dateTime={mode.asOf ?? undefined} title={`${updated} МСК`}>{updated}</time>}
-      {lastKnown && <time dateTime={lastKnown.asOf}>Последние данные · {shiftTimestamp(lastKnown.asOf, true)} МСК</time>}
-      {status ? <span className={cashShiftClosed ? "shift-venue-cash-closed" : undefined}>{status}</span> : !updated && !lastKnown && "Время неизвестно"}
+      {lastKnown
+        ? <time dateTime={lastKnown.asOf}>Последние данные · {shiftTimestamp(lastKnown.asOf, true)} МСК</time>
+        : <>
+          {updated && <time dateTime={mode.asOf ?? undefined} title={`${updated} МСК`}>{updated}</time>}
+          {status ? <span>{status}</span> : !updated && "Время неизвестно"}
+        </>}
     </small>
   </span>;
 }

@@ -38,18 +38,19 @@ const time = (value?: string | null) => {
   return Number.isNaN(parsed) ? -Infinity : parsed;
 };
 export function isCashShiftClosed(source?: ShiftSource) {
-  return source?.state === "cash_shift_closed";
+  return source?.state === "cash_shift_closed" && !source.expired;
 }
 export function shiftLastKnown(source: ShiftSource | undefined, current: boolean) {
+  if (isCashShiftClosed(source) || (current && source?.state !== "error")) return undefined;
   const snapshot = source?.lastKnown;
-  return !current && snapshot && typeof snapshot.asOf === "string" && Number.isFinite(time(snapshot.asOf)) &&
+  return snapshot && typeof snapshot.asOf === "string" && Number.isFinite(time(snapshot.asOf)) &&
     Number.isSafeInteger(snapshot.count) && snapshot.count >= 0 &&
     (snapshot.total === null || Number.isFinite(snapshot.total)) ? snapshot : undefined;
 }
 export function shiftSnapshot(payload: ShiftPayload, source: string, mode: ShiftMode) {
   const group = mode === "open" ? payload : payload.closedDay;
   const state = group?.sources?.[source];
-  if (state?.expired === true) return undefined;
+  if (state?.expired === true || (mode === "open" && state?.state === "error")) return undefined;
   const cashShiftClosed = mode === "open" && isCashShiftClosed(state);
   const expectedDay = mode === "closed" && validDay(payload.closedDay?.day) ? payload.closedDay?.day : undefined;
   return group?.snapshots?.find((item) => item?.source === source && Array.isArray(item.orders) &&
@@ -107,15 +108,18 @@ export function searchShiftOrder(order: DisplayOrder, input: string) {
 }
 export function shiftTotals(payload: ShiftPayload, sources: string[]) {
   const figures = modes.map((mode) => {
-    const snapshots = sources.map((source) => shiftSnapshot(payload, source, mode));
+    const activeSources = mode === "open"
+      ? sources.filter((source) => !isCashShiftClosed(payload.sources?.[source]))
+      : sources;
+    const snapshots = activeSources.map((source) => shiftSnapshot(payload, source, mode));
     const valid = snapshots.every((snapshot) => snapshot?.complete === true) &&
       (mode === "open" || snapshots.every((snapshot) => snapshot?.day === payload.closedDay?.day));
     if (!valid) return null;
-    const orders = allShiftOrders(payload).filter((order) => order.mode === mode && sources.includes(order.source));
+    const orders = allShiftOrders(payload).filter((order) => order.mode === mode && activeSources.includes(order.source));
     const total = orders.every((order) => Number.isFinite(order.total))
       ? orders.reduce((sum, order) => sum + order.total!, 0) : null;
-    const discounts = sources.map((source) => {
-      const snapshot = shiftSnapshot(payload, source, mode)!;
+    const discounts = activeSources.map((source, index) => {
+      const snapshot = snapshots[index]!;
       const scoped = orders.filter((order) => order.source === source);
       if (scoped.length === snapshot.orders.length && Number.isFinite(snapshot.discountTotal))
         return snapshot.discountTotal!;

@@ -58,7 +58,7 @@ test("confirmed cash shift closure cannot show earlier orders as open", () => {
     state: "cash_shift_closed", lastKnown: { asOf: sample.snapshots[0].asOf, count: 1, total: 450 },
   } } };
   assert.equal(shiftSnapshot(closed, venue.source, "open"), undefined);
-  assert.equal(shiftTotals(closed, [venue.source]).open, null);
+  assert.deepEqual(shiftTotals(closed, [venue.source]).open, { count: 0, total: 0, discount: 0 });
   assert.equal(shiftTotals(closed, [venue.source]).closed.total, 650);
   assert.deepEqual(allShiftOrders(closed).map((order) => order.mode), ["closed", "closed"]);
 
@@ -66,12 +66,22 @@ test("confirmed cash shift closure cannot show earlier orders as open", () => {
   assert.deepEqual(shiftTotals(confirmedEmpty, [venue.source]).open, { count: 0, total: 0, discount: 0 });
 });
 
-test("last known open data is a fallback when a current snapshot is missing", () => {
+test("last known open data is shown for a missing or disconnected source, except a closed shift", () => {
   const lastKnown = { asOf: sample.snapshots[0].asOf, count: 1, total: 450 };
-  const source = { state: "error", expired: true, lastKnown };
+  const source = { state: "error", lastKnown };
   assert.deepEqual(shiftLastKnown(source, false), lastKnown);
-  assert.equal(shiftLastKnown(source, true), undefined);
+  assert.deepEqual(shiftLastKnown(source, true), lastKnown);
+  assert.equal(shiftLastKnown({ state: "ok", lastKnown }, true), undefined);
+  assert.equal(shiftLastKnown({ state: "cash_shift_closed", lastKnown }, false), undefined);
   assert.equal(shiftLastKnown({ ...source, lastKnown: { ...lastKnown, asOf: "invalid" } }, false), undefined);
+});
+
+test("disconnected open orders retained by the server do not enter current totals or hide closed orders", () => {
+  const offline = { ...sample, sources: { [venue.source]: {
+    state: "error", lastKnown: { asOf: sample.snapshots[0].asOf, count: 1, total: 450 },
+  } } };
+  assert.equal(shiftTotals(offline, [venue.source]).open, null);
+  assert.equal(shiftTotals(offline, [venue.source]).closed.total, 650);
 });
 
 test("missing optional discount stays unknown while reported zero stays zero", () => {

@@ -1,4 +1,4 @@
-import { isCashShiftClosed, type ShiftSource } from "./shiftNowModel.ts";
+import { isCashShiftClosed, type ShiftMode, type ShiftSource } from "./shiftNowModel.ts";
 
 export type TelegramShiftMode = Pick<ShiftSource, "lastKnown"> & {
   count: number | null;
@@ -26,16 +26,18 @@ const sum = (values: (number | null)[]) => values.every((value) =>
   ? (values as number[]).reduce((total, value) => total + value, 0)
   : null;
 
-export function telegramShiftModeCurrent(mode: TelegramShiftMode) {
-  return mode.complete && !mode.expired &&
-    (!isCashShiftClosed(mode) || (mode.count === 0 && mode.total === 0));
+export function telegramShiftModeCurrent(mode: TelegramShiftMode, kind: ShiftMode) {
+  if (!mode.complete || mode.expired) return false;
+  if (kind === "closed") return true;
+  return mode.state !== "error" && (!isCashShiftClosed(mode) || (mode.count === 0 && mode.total === 0));
 }
 
 export function telegramShiftTotals(overview: TelegramShiftOverview, source: string) {
   const venues = source === "all" ? overview.venues : overview.venues.filter((venue) => venue.source === source);
-  const mode = (key: "open" | "closed") => {
-    const values = venues.map((venue) => venue[key]);
-    if (!values.length || values.some((value) => !telegramShiftModeCurrent(value))) return null;
+  const mode = (key: ShiftMode) => {
+    if (!venues.length) return null;
+    const values = venues.map((venue) => venue[key]).filter((value) => key === "closed" || !isCashShiftClosed(value));
+    if (values.some((value) => !telegramShiftModeCurrent(value, key))) return null;
     return {
       count: sum(values.map((value) => value.count)),
       total: sum(values.map((value) => value.total)),
@@ -68,9 +70,11 @@ export function telegramShiftLatest(venues: TelegramShiftOverview["venues"]) {
   let latest: string | null = null;
   let latestTime = -Infinity;
   for (const venue of venues) {
-    for (const mode of [venue.open, venue.closed]) {
+    for (const kind of ["open", "closed"] as const) {
+      const mode = venue[kind];
       if (mode.expired || !mode.asOf) continue;
-      if (isCashShiftClosed(mode) && !telegramShiftModeCurrent(mode)) continue;
+      if (kind === "open" && (mode.state === "error" ||
+          (isCashShiftClosed(mode) && !telegramShiftModeCurrent(mode, kind)))) continue;
       const time = Date.parse(mode.asOf);
       if (time > latestTime) {
         latest = mode.asOf;
