@@ -14,6 +14,7 @@ const formatMoney = (value?: number | null) => Number.isFinite(value)
   ? `${new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 }).format(value!)} ₽` : "—";
 const formatNumber = (value?: number | null) => Number.isFinite(value)
   ? new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 3 }).format(value!) : "—";
+const venueClock = new Intl.DateTimeFormat("ru-RU", { timeZone: "Europe/Moscow", hour: "2-digit", minute: "2-digit" });
 const modeLabels: Record<ShiftMode, string> = { open: "Открытые", closed: "Закрытые" };
 const stateLabels: Record<string, string> = {
   waiting: "Ожидаем обновление", error: "Не удалось обновить", unconfigured: "Источник не настроен",
@@ -94,19 +95,26 @@ function VenueCard({ payload, venue, active, onClick }: {
 }) {
   return <button type="button" className="shift-venue" aria-pressed={active} onClick={onClick}>
     <strong>{venue.name}</strong>
-    {(["open", "closed"] as ShiftMode[]).map((mode) => {
-      const snapshot = shiftSnapshot(payload, venue.source, mode);
-      const orders = shiftOrders(payload, { source: venue.source, name: venue.name }, mode);
-      const total = orders.every((order) => Number.isFinite(order.total))
-        ? orders.reduce((sum, order) => sum + order.total!, 0) : null;
-      const state = (mode === "open" ? payload.sources : payload.closedDay?.sources)?.[venue.source];
-      return <span key={mode} className="shift-venue-row">
-        <span>{modeLabels[mode]}</span>
-        <b>{snapshot ? `${orders.length} · ${snapshot.complete ? formatMoney(total) : "неполные данные"}` : "Нет данных"}</b>
-        {mode === "closed" && snapshot?.day && <small>За {snapshot.day}</small>}
-        <small>{state?.expired ? "Данные устарели" : snapshot?.asOf ? `${shiftTimestamp(snapshot.asOf)} МСК` : "Время неизвестно"}{state?.state && stateLabels[state.state] ? ` · ${stateLabels[state.state]}` : ""}</small>
-      </span>;
-    })}
+    <span className="shift-venue-metrics">
+      {(["open", "closed"] as const).map((mode) => {
+        const snapshot = shiftSnapshot(payload, venue.source, mode);
+        const orders = shiftOrders(payload, venue, mode);
+        const total = orders.every((order) => Number.isFinite(order.total))
+          ? orders.reduce((sum, order) => sum + order.total!, 0) : null;
+        const state = (mode === "open" ? payload.sources : payload.closedDay?.sources)?.[venue.source];
+        const status = state?.expired ? "Данные устарели" : stateLabels[state?.state ?? ""];
+        const timestamp = snapshot?.asOf ? Date.parse(snapshot.asOf) : NaN;
+        const showTime = Number.isFinite(timestamp) && !state?.expired;
+        return <span key={mode} className="shift-venue-row">
+          <span className="shift-venue-label">{modeLabels[mode]}{snapshot && <span>{formatNumber(orders.length)}</span>}</span>
+          <b>{snapshot ? (snapshot.complete ? formatMoney(total) : "Неполные данные") : "Нет данных"}</b>
+          <small className="shift-venue-status">
+            {showTime && <time dateTime={snapshot?.asOf ?? undefined} title={`${shiftTimestamp(snapshot?.asOf)} МСК`}>{venueClock.format(timestamp)}</time>}
+            {status ? <span>{status}</span> : !showTime && "Время неизвестно"}
+          </small>
+        </span>;
+      })}
+    </span>
   </button>;
 }
 export default function ShiftNowPage() {
@@ -190,29 +198,36 @@ export default function ShiftNowPage() {
   useEffect(() => { if (sheetOpen && !visible.some((order) => order.key === selectedKey)) setSheetOpen(false); }, [sheetOpen, selectedKey, visible]);
   const totals = payload ? shiftTotals(payload, sources) : null;
   const discount = totals ? visibleShiftDiscount(totals) : { label: "Сумма скидок", value: null };
-  const complete = totals?.open && totals?.closed;
+  const open = totals?.open;
+  const closed = totals?.closed;
+  const expectedRevenue = open?.total != null && closed?.total != null ? open.total + closed.total : null;
+  const orderCount = open && closed ? open.count + closed.count : null;
   const notices = payload ? sourceNotice(payload, sources, filter === "all" ? ["open", "closed"] : [filter]) : [];
   const latest = activeVenues.flatMap((item) => [shiftSnapshot(payload!, item.source, "open")?.asOf,
     shiftSnapshot(payload!, item.source, "closed")?.asOf].filter((value): value is string => !!value))
     .sort((a, b) => Date.parse(b) - Date.parse(a))[0];
   return <section className="shift-now">
-    <PageTitle title="Смена сейчас" subtitle="Открытые заказы и закрытые за текущий учётный день. День смены начинается в 08:00 МСК." action={<Button size="xs" variant="light" leftSection={<IconRefresh size={15} />} loading={refreshing} onClick={() => setRevision((v) => v + 1)}>Обновить</Button>} />
+    <PageTitle title="Смена сейчас" subtitle="Учётный день начинается в 08:00 МСК." action={<Button size="xs" variant="light" leftSection={<IconRefresh size={15} />} loading={refreshing} onClick={() => setRevision((v) => v + 1)}>Обновить</Button>} />
     {error && <Alert color="red" mb="md" role="alert" title="Не удалось загрузить смену">{error}</Alert>}
     {loading && !payload ? <div className="loading"><Loader size="sm" /> Загружаем смену…</div> : payload && <>
       <div className="shift-freshness" role="status">{latest ? `Данные на ${shiftTimestamp(latest)} МСК` : "Время обновления неизвестно"}{refreshing && " · Обновляем"}{payload.closedDay?.day && ` · Закрытые за ${payload.closedDay.day}`}</div>
       <div className="shift-overview">
-        <div className="shift-summary panel">
-          <div className="shift-summary-main"><span>Ожидаемая выручка</span><strong>{complete && totals.open!.total !== null && totals.closed!.total !== null ? formatMoney(totals.open!.total + totals.closed!.total) : "—"}</strong></div>
-          <div><span>Сумма закрытых</span><strong>{formatMoney(totals?.closed?.total)}</strong></div>
-          <div><span>Сумма открытых</span><strong>{formatMoney(totals?.open?.total)}</strong></div>
-          <div><span>Всего заказов</span><strong>{complete ? formatNumber(totals.open!.count + totals.closed!.count) : "—"}</strong></div>
-          <div><span>Закрытых / открытых</span><strong>{formatNumber(totals?.closed?.count)} / {formatNumber(totals?.open?.count)}</strong></div>
-          <div><span>{discount.label}</span><strong>{formatMoney(discount.value)}</strong></div>
-        </div>
-        <div className="shift-venues panel"><h2>Точки</h2><div className="shift-venue-grid">
-          <button type="button" className="shift-venue shift-venue-all" aria-pressed={selectedVenue === "all"} onClick={() => setVenue("all")}>Все точки</button>
-          {venues.map((item) => <VenueCard key={item.source} payload={payload} venue={item} active={selectedVenue === item.source} onClick={() => setVenue(item.source)} />)}
-        </div></div>
+        <dl className="shift-summary panel" aria-label="Сводка смены">
+          <div className="shift-summary-main"><dt>Ожидаемая выручка</dt><dd>{formatMoney(expectedRevenue)}</dd></div>
+          <div><dt>Сумма закрытых</dt><dd>{formatMoney(closed?.total)}<small>Заказов {formatNumber(closed?.count)}</small></dd></div>
+          <div><dt>Сумма открытых</dt><dd>{formatMoney(open?.total)}<small>Заказов {formatNumber(open?.count)}</small></dd></div>
+          <div><dt>Всего заказов</dt><dd>{formatNumber(orderCount)}</dd></div>
+          <div><dt>{discount.label}</dt><dd>{formatMoney(discount.value)}</dd></div>
+        </dl>
+        <section className="shift-venues panel" aria-labelledby="shift-venues-heading">
+          <div className="shift-venues-heading">
+            <h2 id="shift-venues-heading">Точки</h2>
+            <button type="button" className="shift-venue-all" aria-pressed={selectedVenue === "all"} onClick={() => setVenue("all")}>Все точки</button>
+          </div>
+          <div className="shift-venue-grid">
+            {venues.map((item) => <VenueCard key={item.source} payload={payload} venue={item} active={selectedVenue === item.source} onClick={() => setVenue(item.source)} />)}
+          </div>
+        </section>
       </div>
       {notices.length > 0 && <Alert color="yellow" mb="md">{notices.join(" ")}</Alert>}
       <div className="shift-workspace">
