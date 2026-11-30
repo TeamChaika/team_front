@@ -58,6 +58,7 @@ import {
   IconBuildingStore,
   IconShieldCheck,
   IconUserCircle,
+  IconClockHour4,
 } from "@tabler/icons-react";
 import {
   announcePasswordRequired,
@@ -79,7 +80,9 @@ const BalancesPage = lazy(() =>
 );
 import { Overview } from "./Overview";
 import { KITCHEN_HEATMAP_PATH } from "./kitchenHeatmap";
+import { canViewShiftNow } from "./shiftNowModel";
 const KitchenHeatmapPage = lazy(() => import("./KitchenHeatmapPage"));
+const ShiftNowPage = lazy(() => import("./ShiftNowPage"));
 const PurchasePrices = lazy(() =>
   import("./PurchasePrices").then((module) => ({
     default: module.PurchasePrices,
@@ -125,6 +128,7 @@ export const sections = [
   { path: "/", title: "Обзор", icon: IconLayoutDashboard },
   { path: "/indicators", title: "Показатели", icon: IconActivity },
   { path: "/sales", title: "Продажи", icon: IconChartBar },
+  { path: "/shift-now", title: "Смена сейчас", icon: IconClockHour4 },
   { path: "/profit-loss", title: "Прибыли и убытки", icon: IconReportMoney },
   { path: "/deposits", title: "Депозиты", icon: IconReceipt },
   { path: "/cash-shifts", title: "Кассовые смены", icon: IconReceipt },
@@ -605,6 +609,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
       tenantSectionReady(featureReadiness, section),
   );
   if (showFinance && !allowed.includes("profit-loss")) allowed.push("profit-loss");
+  const shiftNowAllowed = canViewShiftNow(Boolean(tenant), meta.shift_now_enabled, allowed);
   const canManageIntegrations = companyIntegrationsAllowed(
     Boolean(tenant),
     meta.can_manage_integrations,
@@ -620,7 +625,9 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
     tenant?.setupOnly
       ? s.path === "/management" &&
         (tenant.ownerSetupAvailable || meta.can_manage || canManageIntegrations)
-      : s.path === "/management"
+      : s.path === "/shift-now"
+        ? shiftNowAllowed
+        : s.path === "/management"
         ? managementAvailable
         : allowed.includes(s.path.slice(1) || "overview"),
   );
@@ -635,7 +642,9 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
     : currentSection === "profile"
       ? (!tenant || tenant.fullDashboard === true) &&
         tenantSectionReady(featureReadiness, "profile")
-      : currentSection === "management"
+      : currentSection === "shift-now"
+        ? shiftNowAllowed
+        : currentSection === "management"
         ? managementAvailable
         : allowed.includes(currentSection);
   if (!currentAllowed && availableSections.length)
@@ -864,6 +873,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
               </header>
               {currentAllowed &&
                 location.pathname !== KITCHEN_HEATMAP_PATH &&
+                location.pathname !== "/shift-now" &&
                 !commercialWorkspace &&
                 !(
                   meta.documents_enabled &&
@@ -1100,6 +1110,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                             )
                           }
                         />
+                        <Route path="/shift-now" element={<ShiftNowPage />} />
                         <Route
                           path={KITCHEN_HEATMAP_PATH}
                           element={
@@ -1175,6 +1186,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                               ![
                                 "/",
                                 "/sales",
+                                "/shift-now",
                                 "/deposits",
                                 "/profit-loss",
                                 "/management",
