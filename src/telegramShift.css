@@ -1,0 +1,42 @@
+.tg-shift {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 980px;
+  min-height: 100dvh;
+  margin-inline: auto;
+  padding: calc(22px + max(var(--tg-safe-area-inset-top, 0px), var(--tg-content-safe-area-inset-top, 0px)))
+    calc(16px + max(var(--tg-safe-area-inset-right, 0px), var(--tg-content-safe-area-inset-right, 0px)))
+    calc(24px + max(var(--tg-safe-area-inset-bottom, 0px), var(--tg-content-safe-area-inset-bottom, 0px)))
+    calc(16px + max(var(--tg-safe-area-inset-left, 0px), var(--tg-content-safe-area-inset-left, 0px)));
+  color: var(--text);
+}
+.tg-shift-header { display: flex; align-items: start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.tg-shift-header h1 { margin: 0 0 4px; font-size: clamp(23px, 5vw, 30px); line-height: 1.2; }
+.tg-shift-header p { margin: 0; color: var(--muted); font-size: 12px; }
+.tg-shift-refresh, .tg-shift-state button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 40px; padding: 7px 11px; border: 1px solid #315d63; border-radius: 7px;
+  background: #193a44; color: #e9fffa; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.tg-shift-refresh:disabled { cursor: wait; opacity: .7; }
+.tg-shift button:focus-visible { outline: 2px solid #74ddd2; outline-offset: 2px; }
+.tg-shift .shift-freshness { margin: 0 0 12px; }
+.tg-shift .shift-overview { gap: 10px; }
+.tg-shift .shift-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tg-shift .shift-summary > .shift-summary-main { grid-column: 1 / -1; }
+.tg-shift .shift-summary > div { padding: 9px 11px; }
+.tg-shift .shift-venue-grid { grid-template-columns: 1fr; gap: 6px; }
+.tg-shift .shift-venue { grid-template-columns: minmax(0, .85fr) minmax(0, 2fr); align-items: center; gap: 8px; padding: 8px; }
+.tg-shift .shift-venue-all { min-height: 40px; }
+.tg-shift-state { margin-top: 22px; padding: 18px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
+.tg-shift-state h2 { margin: 0 0 8px; font-size: 19px; }
+.tg-shift-state p { margin: 0 0 16px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.tg-shift-notice { padding: 10px 13px; border-radius: 7px; background: #513009; color: #fff0d5; font-size: 12px; line-height: 1.4; }
+.tg-shift-notice p { margin: 0; }
+.tg-shift-notice p + p { margin-top: 5px; }
+@media (max-width: 390px) {
+  .tg-shift { padding-inline: calc(12px + max(var(--tg-safe-area-inset-left, 0px), var(--tg-content-safe-area-inset-left, 0px)))
+    calc(12px + max(var(--tg-safe-area-inset-right, 0px), var(--tg-content-safe-area-inset-right, 0px))); }
+  .tg-shift-header { flex-wrap: wrap; }
+  .tg-shift-refresh { margin-left: auto; }
+}

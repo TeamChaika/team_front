@@ -8,6 +8,7 @@
 | --- | --- |
 | Маршруты, меню, доступ к разделам, сессия | [App.tsx](../src/App.tsx), [interface.md](CODEMAPS/interface.md) |
 | Смена сейчас | [ShiftNowPage.tsx](../src/ShiftNowPage.tsx), [shiftNowModel.ts](../src/shiftNowModel.ts), [interface.md](CODEMAPS/interface.md) |
+| Telegram Mini App «Смена сейчас» | [main.tsx](../src/main.tsx), [TelegramShiftNow.tsx](../src/TelegramShiftNow.tsx), [telegramShiftModel.ts](../src/telegramShiftModel.ts), [telegramShift.css](../src/telegramShift.css), [interface.md](CODEMAPS/interface.md). Точный маршрут `/telegram/shift-now` на `https://dashboard.chaika.team` открывает отдельную сводку. |
 | Личный кабинет, пароль и Telegram | [ProfilePage.tsx](../src/ProfilePage.tsx), [PasswordForm.tsx](../src/PasswordForm.tsx), [App.tsx](../src/App.tsx), [api.ts](../src/api.ts) |
 | Tenant: восстановление до входа | `main.tsx`, `TenantPasswordRecovery.tsx`, `tenantRecoveryRequest.ts`; только точные `/forgot-password` и `/reset-password` после company context + full readiness, свои API/бот, запросы без cookies, бренд компании |
 | Забытый пароль через Telegram | [PasswordRecovery.tsx](../src/PasswordRecovery.tsx), [passwordRecoveryRules.ts](../src/passwordRecoveryRules.ts); публичные `/forgot-password`, `/reset-password`, API `/auth/recovery/*` |

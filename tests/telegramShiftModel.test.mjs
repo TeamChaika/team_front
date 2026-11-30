@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { isTelegramShiftOverview, telegramShiftInterval, telegramShiftLatest, telegramShiftTotals } from "../src/telegramShiftModel.ts";
+
+const mode = (count, total, discount, complete = true, expired = false) => ({
+  count, total, discount, complete, expired, asOf: "2026-11-30T15:00:00+03:00", state: "",
+});
+const overview = {
+  day: "2026-11-30", intervalMs: 15000,
+  venues: [
+    { source: "a", name: "А", open: mode(0, 0, 0), closed: mode(2, 800, 50) },
+    { source: "b", name: "Б", open: mode(1, 300, 0), closed: mode(0, 0, 0) },
+  ],
+};
+
+test("Telegram shift totals preserve known zero and aggregate both modes", () => {
+  assert.equal(isTelegramShiftOverview(overview), true);
+  const totals = telegramShiftTotals(overview, "all");
+  assert.equal(totals.expected, 1100);
+  assert.equal(totals.count, 3);
+  assert.deepEqual(totals.discount, { label: "Сумма скидок", value: 50 });
+  assert.equal(telegramShiftTotals(overview, "a").open?.total, 0);
+});
+
+test("incomplete or expired venue does not turn missing values into zero", () => {
+  const partial = { ...overview, venues: [...overview.venues, {
+    source: "c", name: "В", open: mode(0, 0, 0, false), closed: mode(null, null, null, false, true),
+  }] };
+  const totals = telegramShiftTotals(partial, "all");
+  assert.equal(totals.open, null);
+  assert.equal(totals.closed, null);
+  assert.equal(totals.expected, null);
+  assert.equal(totals.count, null);
+  assert.equal(totals.discount.value, null);
+  assert.equal(telegramShiftTotals(partial, "a").expected, 800);
+  assert.equal(isTelegramShiftOverview({ ...overview, venues: [{ ...overview.venues[0], open: mode(0, NaN, 0) }] }), false);
+});
+
+test("poll interval uses server value only when valid", () => {
+  assert.equal(telegramShiftInterval(30000), 30000);
+  assert.equal(telegramShiftInterval(0), 15000);
+});
+
+test("shift freshness uses the latest valid timestamp within the selected venues", () => {
+  const initial = overview.venues[0];
+  const observed = { ...initial, open: { ...initial.open, asOf: "2026-11-30T12:02:00Z" } };
+  const expired = { ...initial, open: { ...initial.open, asOf: "2026-11-30T15:10:00+03:00", expired: true },
+    closed: { ...initial.closed, asOf: "invalid" } };
+  assert.equal(telegramShiftLatest([expired, observed]), observed.open.asOf);
+  assert.equal(telegramShiftLatest([initial]), initial.closed.asOf);
+  assert.equal(telegramShiftLatest([expired]), null);
+});

@@ -11,6 +11,10 @@
 HTML перепроверяется при открытии. Файлы Vite с хешем в каталоге `/assets/`
 кешируются на год. Nginx согласует gzip с клиентом.
 
+На `dashboard.chaika.team/telegram/shift-now` CSP разрешает официальный скрипт
+Telegram и открытие страницы внутри `web.telegram.org`. Проверка доставки
+проверяет это правило на основном домене, соседних путях и клиентском домене.
+
 ## Прежнее размещение в Timeweb
 
 Приложение `254029`, `dashboard.chaika.team`, репозиторий `TeamChaika/team_front`, ветка `chaikaiiko`.

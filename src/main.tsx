@@ -17,6 +17,7 @@ const TenantGuestDeposit = lazy(() =>
     default: module.TenantGuestDeposit,
   })),
 );
+const TelegramShiftNow = lazy(() => import("./TelegramShiftNow"));
 const opening = (
   <main className="center-screen" role="status">
     Открываем рабочее пространство…
@@ -68,6 +69,14 @@ function SharedDashboard() {
         {error}
       </main>
     );
+  if (
+    host?.surface === "primary" &&
+    window.location.origin === "https://dashboard.chaika.team" &&
+    window.location.pathname === "/telegram/shift-now"
+  ) {
+    document.title = "Смена сейчас · Telegram";
+    return <TelegramShiftNow />;
+  }
   if (host?.surface === "primary")
     return (
       <BrowserRouter>
