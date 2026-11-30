@@ -44,6 +44,16 @@ jobs:
           curl -fsS --retry 10 --retry-connrefused "$base/purchase-prices" -D /tmp/spa.headers -o /tmp/spa.html
           cmp dist/index.html /tmp/spa.html
           grep -iq '^Cache-Control: no-cache' /tmp/spa.headers
+          curl -fsS -H 'Host: dashboard.chaika.team' "$base/telegram/shift-now?launch=1" -D /tmp/mini.headers -o /tmp/mini.html
+          cmp dist/index.html /tmp/mini.html
+          grep -Eiq "^Content-Security-Policy: .*script-src 'self' https://telegram[.]org/js/telegram-web-app[.]js;.*frame-ancestors https://web[.]telegram[.]org;" /tmp/mini.headers
+          if grep -iq '^X-Frame-Options:' /tmp/mini.headers; then exit 1; fi
+          for path in /purchase-prices /telegram/shift-now/ /%74elegram/shift-now; do
+            curl -fsSI -H 'Host: dashboard.chaika.team' "$base$path" -o /tmp/other.headers
+            if grep -iq '^Content-Security-Policy:.*telegram[.]org' /tmp/other.headers; then exit 1; fi
+          done
+          curl -fsSI -H 'Host: tenant.example.com' "$base/telegram/shift-now" -o /tmp/tenant.headers
+          if grep -iq '^Content-Security-Policy:.*telegram[.]org' /tmp/tenant.headers; then exit 1; fi
           asset=$(find dist/assets -name 'index-*.js' -size +1k -print -quit)
           test -n "$asset"
           curl -fsS -H 'Accept-Encoding: gzip' "$base/${asset#dist/}" -D /tmp/js.headers -o /tmp/asset.gz
