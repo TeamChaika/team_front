@@ -61,9 +61,6 @@ const time = (value: string | null) => {
   if (!value || !Number.isFinite(Date.parse(value))) return null;
   return new Intl.DateTimeFormat("ru-RU", { timeZone: "Europe/Moscow", hour: "2-digit", minute: "2-digit" }).format(Date.parse(value));
 };
-const stateText: Record<string, string> = {
-  waiting: "Ожидаем обновление", error: "Не удалось обновить", unconfigured: "Источник не настроен",
-};
 function ModeCell({ mode, kind }: { mode: TelegramShiftMode; kind: ShiftMode }) {
   const label = kind === "open" ? "Открытые" : "Закрытые";
   if (kind === "open" && isCashShiftClosed(mode)) {
@@ -74,22 +71,20 @@ function ModeCell({ mode, kind }: { mode: TelegramShiftMode; kind: ShiftMode }) 
   }
   const current = telegramShiftModeCurrent(mode, kind);
   const lastKnown = kind === "open" ? shiftLastKnown(mode, current) : undefined;
-  const status = mode.expired ? "Данные устарели" : stateText[mode.state];
-  const updated = !mode.expired ? time(mode.asOf) : null;
-  const orderCount = lastKnown?.count ?? mode.count;
-  const amount = lastKnown ? money(lastKnown.total) : current ? money(mode.total)
-    : mode.expired || mode.count == null ? "Нет данных" : "Неполные данные";
+  const updated = time(mode.asOf);
+  const cachedClosedAt = kind === "closed" && mode.state === "error" && current && updated ? mode.asOf : null;
+  const savedAt = lastKnown?.asOf ?? cachedClosedAt;
+  const hasSnapshot = current && (mode.state !== "error" || cachedClosedAt !== null);
+  const orderCount = lastKnown?.count ?? (hasSnapshot ? mode.count : null);
+  const amount = lastKnown ? money(lastKnown.total) : hasSnapshot ? money(mode.total) : "Нет данных";
   return <span className="shift-venue-row">
     <span className="shift-venue-label">{label}{orderCount != null && <span>{count(orderCount)}</span>}</span>
     <b>{amount}</b>
-    <small className="shift-venue-status">
-      {lastKnown
-        ? <time dateTime={lastKnown.asOf}>Последние данные · {shiftTimestamp(lastKnown.asOf, true)} МСК</time>
-        : <>
-          {updated && <time dateTime={mode.asOf ?? undefined} title={`${updated} МСК`}>{updated}</time>}
-          {status ? <span>{status}</span> : !updated && "Время неизвестно"}
-        </>}
-    </small>
+    {(savedAt || (hasSnapshot && updated)) && <small className="shift-venue-status">
+      {savedAt
+        ? <time dateTime={savedAt}>Последние данные · {shiftTimestamp(savedAt, true)} МСК</time>
+        : <time dateTime={mode.asOf ?? undefined} title={`${updated} МСК`}>{updated}</time>}
+    </small>}
   </span>;
 }
 
@@ -99,7 +94,7 @@ export default function TelegramShiftNow() {
   const [screen, setScreen] = useState<ScreenState>("loading");
   const [source, setSource] = useState("all");
   const [refreshing, setRefreshing] = useState(false);
-  const [warning, setWarning] = useState("");
+  const [usingSavedOverview, setUsingSavedOverview] = useState(false);
   const [revision, setRevision] = useState(0);
   const refreshRef = useRef<(() => void) | null>(null);
 
@@ -124,7 +119,7 @@ export default function TelegramShiftNow() {
       } else if (first) {
         setScreen("error");
       } else {
-        setWarning("Не удалось обновить данные. Показано последнее полученное состояние.");
+        setUsingSavedOverview(true);
       }
     };
     const refresh = async () => {
@@ -133,7 +128,7 @@ export default function TelegramShiftNow() {
       try {
         const next = await post<TelegramShiftOverview>("snapshot", { session }, controller.signal);
         if (!isTelegramShiftOverview(next)) throw new Error("Invalid overview");
-        if (live) { setOverview(next); setWarning(""); intervalMs = telegramShiftInterval(next.intervalMs); }
+        if (live) { setOverview(next); setUsingSavedOverview(false); intervalMs = telegramShiftInterval(next.intervalMs); }
       } catch (reason) { failure(reason, false); }
       finally { busy = false; if (live) { setRefreshing(false); schedule(); } }
     };
@@ -154,7 +149,7 @@ export default function TelegramShiftNow() {
         if (live) {
           session = result.session;
           intervalMs = telegramShiftInterval(result.shift.intervalMs);
-          setOverview(result.shift); setScreen("ready"); setWarning(""); schedule();
+          setOverview(result.shift); setScreen("ready"); setUsingSavedOverview(false); schedule();
         }
       } catch (reason) { failure(reason, true); }
       finally { busy = false; }
@@ -170,13 +165,6 @@ export default function TelegramShiftNow() {
   const totals = overview ? telegramShiftTotals(overview, selected) : null;
   const activeVenues = overview?.venues.filter((venue) => selected === "all" || venue.source === selected) ?? [];
   const latest = telegramShiftLatest(activeVenues);
-  const notices = activeVenues.flatMap((venue) => (["open", "closed"] as const).flatMap((key) => {
-      const mode = venue[key];
-      if (key === "open" && isCashShiftClosed(mode)) return [];
-      if (mode.expired || mode.state === "error") return [`${venue.name}: ${key === "open" ? "открытые" : "закрытые"} данные недоступны.`];
-      if (!mode.complete) return [`${venue.name}: ${key === "open" ? "открытые" : "закрытые"} данные неполные.`];
-      return [];
-    }));
   return <main className="shift-now tg-shift">
     <header className="tg-shift-header">
       <div><h1>Смена сейчас</h1><p>Учётный день начинается в 08:00 МСК.</p></div>
@@ -201,6 +189,7 @@ export default function TelegramShiftNow() {
       <p className="shift-freshness" role="status">
         {latest ? <>Данные на <time dateTime={latest}>{shiftTimestamp(latest)} МСК</time></> : "Время обновления неизвестно"}
         {` · Закрытые за ${overview.day}`}{refreshing && " · Обновляем"}
+        {usingSavedOverview && " · Показана последняя полученная сводка"}
       </p>
       <div className="shift-overview">
         <dl className="shift-summary panel" aria-label="Сводка смены">
@@ -232,9 +221,6 @@ export default function TelegramShiftNow() {
           </div>
         </section>
       </div>
-      {(notices.length > 0 || warning) && <div className="tg-shift-notice" role="status">
-        {warning && <p>{warning}</p>}{notices.map((notice) => <p key={notice}>{notice}</p>)}
-      </div>}
     </>}
   </main>;
 }

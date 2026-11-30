@@ -31,9 +31,6 @@
 .tg-shift-state { margin-top: 22px; padding: 18px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
 .tg-shift-state h2 { margin: 0 0 8px; font-size: 19px; }
 .tg-shift-state p { margin: 0 0 16px; color: var(--muted); font-size: 13px; line-height: 1.5; }
-.tg-shift-notice { padding: 10px 13px; border-radius: 7px; background: #513009; color: #fff0d5; font-size: 12px; line-height: 1.4; }
-.tg-shift-notice p { margin: 0; }
-.tg-shift-notice p + p { margin-top: 5px; }
 @media (max-width: 390px) {
   .tg-shift { padding-inline: calc(12px + max(var(--tg-safe-area-inset-left, 0px), var(--tg-content-safe-area-inset-left, 0px)))
     calc(12px + max(var(--tg-safe-area-inset-right, 0px), var(--tg-content-safe-area-inset-right, 0px))); }
