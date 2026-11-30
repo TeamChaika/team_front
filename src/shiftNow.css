@@ -49,6 +49,7 @@
 .shift-venue-row b { font-size: 13px; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .shift-venue-status { display: flex; flex-wrap: wrap; gap: 2px 5px; color: var(--muted); font-size: 11px; line-height: 1.3; overflow-wrap: anywhere; }
 .shift-venue-status > span { color: #e3bf86; }
+.shift-venue-status > .shift-venue-cash-closed { color: inherit; }
 .shift-workspace { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(350px, 1fr); gap: 16px; align-items: start; }
 .shift-queue, .shift-detail { min-width: 0; }
 .shift-detail { position: sticky; top: 20px; max-height: calc(100vh - 40px); overflow-y: auto; }
