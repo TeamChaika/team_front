@@ -236,7 +236,12 @@ export default function ShiftNowPage() {
       <div className="shift-freshness" role="status">{latest ? `Данные на ${shiftTimestamp(latest)} МСК` : "Время обновления неизвестно"}{refreshing && " · Обновляем"}{payload.closedDay?.day && ` · Закрытые за ${payload.closedDay.day}`}</div>
       <div className="shift-overview">
         <dl className="shift-summary panel" aria-label="Сводка смены">
-          <div className="shift-summary-main"><dt>Ожидаемая выручка</dt><dd>{formatMoney(expectedRevenue)}</dd></div>
+          <div className="shift-summary-main">
+            <dt>Ожидаемая выручка</dt>
+            <dd>{formatMoney(expectedRevenue)}
+              {totals?.openPartial && <small>Открытые заказы учтены по доступным точкам.</small>}
+            </dd>
+          </div>
           <div><dt>Сумма закрытых</dt><dd>{formatMoney(closed?.total)}<small>Заказов {formatNumber(closed?.count)}</small></dd></div>
           <div><dt>Сумма открытых</dt><dd>{formatMoney(open?.total)}<small>Заказов {formatNumber(open?.count)}</small></dd></div>
           <div><dt>Всего заказов</dt><dd>{formatNumber(orderCount)}</dd></div>

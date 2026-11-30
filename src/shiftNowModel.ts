@@ -107,20 +107,23 @@ export function searchShiftOrder(order: DisplayOrder, input: string) {
     String(order.number ?? "").includes(query);
 }
 export function shiftTotals(payload: ShiftPayload, sources: string[]) {
-  const figures = modes.map((mode) => {
-    const activeSources = mode === "open"
+  const figures = (mode: ShiftMode) => {
+    const expectedSources = mode === "open"
       ? sources.filter((source) => !isCashShiftClosed(payload.sources?.[source]))
       : sources;
-    const snapshots = activeSources.map((source) => shiftSnapshot(payload, source, mode));
-    const valid = snapshots.every((snapshot) => snapshot?.complete === true) &&
-      (mode === "open" || snapshots.every((snapshot) => snapshot?.day === payload.closedDay?.day));
-    if (!valid) return null;
-    const orders = allShiftOrders(payload).filter((order) => order.mode === mode && activeSources.includes(order.source));
+    const snapshots = expectedSources.flatMap((source) => {
+      const snapshot = shiftSnapshot(payload, source, mode);
+      return snapshot?.complete === true && (mode === "open" || snapshot.day === payload.closedDay?.day)
+        ? [snapshot] : [];
+    });
+    const incomplete = snapshots.length !== expectedSources.length;
+    if (incomplete && (mode === "closed" || !snapshots.length)) return { value: null, partial: false };
+    const availableSources = new Set(snapshots.map((snapshot) => snapshot.source));
+    const orders = allShiftOrders(payload).filter((order) => order.mode === mode && availableSources.has(order.source));
     const total = orders.every((order) => Number.isFinite(order.total))
       ? orders.reduce((sum, order) => sum + order.total!, 0) : null;
-    const discounts = activeSources.map((source, index) => {
-      const snapshot = snapshots[index]!;
-      const scoped = orders.filter((order) => order.source === source);
+    const discounts = snapshots.map((snapshot) => {
+      const scoped = orders.filter((order) => order.source === snapshot.source);
       if (scoped.length === snapshot.orders.length && Number.isFinite(snapshot.discountTotal))
         return snapshot.discountTotal!;
       if (scoped.every((order) => Number.isFinite(order.discount)))
@@ -129,9 +132,10 @@ export function shiftTotals(payload: ShiftPayload, sources: string[]) {
     });
     const discount = discounts.every((value) => value !== null)
       ? (discounts as number[]).reduce((sum, value) => sum + value, 0) : null;
-    return { count: orders.length, total, discount };
-  });
-  return { open: figures[0], closed: figures[1] };
+    return { value: { count: orders.length, total, discount }, partial: incomplete };
+  };
+  const open = figures("open");
+  return { open: open.value, closed: figures("closed").value, openPartial: open.partial };
 }
 export function visibleShiftDiscount(totals: ReturnType<typeof shiftTotals>) {
   const open = totals.open?.discount;

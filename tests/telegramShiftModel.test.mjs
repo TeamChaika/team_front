@@ -22,16 +22,17 @@ test("Telegram shift totals preserve known zero and aggregate both modes", () =>
   assert.equal(telegramShiftTotals(overview, "a").open?.total, 0);
 });
 
-test("incomplete or expired venue does not turn missing values into zero", () => {
+test("incomplete or expired venues keep available open totals and unknown closed totals", () => {
   const partial = { ...overview, venues: [...overview.venues, {
     source: "c", name: "В", open: mode(0, 0, 0, false), closed: mode(null, null, null, false, true),
   }] };
   const totals = telegramShiftTotals(partial, "all");
-  assert.equal(totals.open, null);
+  assert.deepEqual(totals.open, { count: 1, total: 300, discount: 0 });
+  assert.equal(totals.openPartial, true);
   assert.equal(totals.closed, null);
   assert.equal(totals.expected, null);
   assert.equal(totals.count, null);
-  assert.equal(totals.discount.value, null);
+  assert.equal(totals.discount.value, 0);
   assert.equal(telegramShiftTotals(partial, "a").expected, 800);
   assert.equal(isTelegramShiftOverview({ ...overview, venues: [{ ...overview.venues[0], open: mode(0, NaN, 0) }] }), false);
 });
@@ -45,6 +46,7 @@ test("confirmed cash shift closure keeps overall totals without counting carried
   assert.equal(isTelegramShiftOverview(closed), true);
   const totals = telegramShiftTotals(closed, "all");
   assert.deepEqual(totals.open, { count: 1, total: 300, discount: 0 });
+  assert.equal(totals.openPartial, false);
   assert.equal(totals.expected, 1100);
   assert.equal(totals.count, 3);
   assert.deepEqual(telegramShiftTotals(closed, "a").open, { count: 0, total: 0, discount: 0 });
@@ -58,13 +60,18 @@ test("confirmed cash shift closure keeps overall totals without counting carried
 test("a disconnected register keeps historical amounts out of current totals and freshness", () => {
   const [first, second] = overview.venues;
   const asOf = "2026-11-30T16:00:00+03:00";
-  const disconnected = { ...overview, venues: [first, { ...second, open: {
+  const live = { ...first, open: mode(2, 450, 15) };
+  const disconnected = { ...overview, venues: [live, { ...second, open: {
     ...second.open, state: "error", asOf, lastKnown: { asOf, count: 1, total: 300 },
   } }] };
   const totals = telegramShiftTotals(disconnected, "all");
-  assert.equal(totals.open, null);
-  assert.equal(totals.count, null);
+  assert.deepEqual(totals.open, { count: 2, total: 450, discount: 15 });
+  assert.equal(totals.openPartial, true);
+  assert.equal(totals.expected, 1250);
+  assert.equal(totals.count, 4);
   assert.equal(totals.closed.count, 2);
+  assert.equal(telegramShiftTotals(disconnected, second.source).open, null);
+  assert.equal(telegramShiftTotals(disconnected, second.source).openPartial, false);
   assert.equal(telegramShiftLatest(disconnected.venues), first.closed.asOf);
 });
 

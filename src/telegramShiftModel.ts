@@ -34,18 +34,17 @@ export function telegramShiftModeCurrent(mode: TelegramShiftMode, kind: ShiftMod
 
 export function telegramShiftTotals(overview: TelegramShiftOverview, source: string) {
   const venues = source === "all" ? overview.venues : overview.venues.filter((venue) => venue.source === source);
-  const mode = (key: ShiftMode) => {
-    if (!venues.length) return null;
-    const values = venues.map((venue) => venue[key]).filter((value) => key === "closed" || !isCashShiftClosed(value));
-    if (values.some((value) => !telegramShiftModeCurrent(value, key))) return null;
-    return {
-      count: sum(values.map((value) => value.count)),
-      total: sum(values.map((value) => value.total)),
-      discount: sum(values.map((value) => value.discount)),
-    };
-  };
-  const open = mode("open");
-  const closed = mode("closed");
+  const figures = (values: TelegramShiftMode[]) => ({
+    count: sum(values.map((value) => value.count)),
+    total: sum(values.map((value) => value.total)),
+    discount: sum(values.map((value) => value.discount)),
+  });
+  const expectedOpen = venues.map((venue) => venue.open).filter((value) => !isCashShiftClosed(value));
+  const liveOpen = expectedOpen.filter((value) => telegramShiftModeCurrent(value, "open"));
+  const closedModes = venues.map((venue) => venue.closed);
+  const open = venues.length && (!expectedOpen.length || liveOpen.length) ? figures(liveOpen) : null;
+  const closed = closedModes.length && closedModes.every((value) => telegramShiftModeCurrent(value, "closed"))
+    ? figures(closedModes) : null;
   const discount = open?.discount != null && closed?.discount != null
     ? { label: "Сумма скидок", value: open.discount + closed.discount }
     : closed?.discount != null
@@ -56,6 +55,7 @@ export function telegramShiftTotals(overview: TelegramShiftOverview, source: str
   return {
     open,
     closed,
+    openPartial: open !== null && liveOpen.length !== expectedOpen.length,
     expected: open?.total != null && closed?.total != null ? open.total + closed.total : null,
     count: open?.count != null && closed?.count != null ? open.count + closed.count : null,
     discount,
