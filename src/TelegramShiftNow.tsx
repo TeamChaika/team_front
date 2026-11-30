@@ -204,7 +204,12 @@ export default function TelegramShiftNow() {
       </p>
       <div className="shift-overview">
         <dl className="shift-summary panel" aria-label="Сводка смены">
-          <div className="shift-summary-main"><dt>Ожидаемая выручка</dt><dd>{money(totals?.expected)}</dd></div>
+          <div className="shift-summary-main">
+            <dt>Ожидаемая выручка</dt>
+            <dd>{money(totals?.expected)}
+              {totals?.openPartial && <small>Открытые заказы учтены по доступным точкам.</small>}
+            </dd>
+          </div>
           <div><dt>Сумма закрытых</dt><dd>{money(totals?.closed?.total)}<small>Заказов {count(totals?.closed?.count)}</small></dd></div>
           <div><dt>Сумма открытых</dt><dd>{money(totals?.open?.total)}<small>Заказов {count(totals?.open?.count)}</small></dd></div>
           <div><dt>Всего заказов</dt><dd>{count(totals?.count)}</dd></div>

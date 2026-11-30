@@ -59,6 +59,7 @@ test("confirmed cash shift closure cannot show earlier orders as open", () => {
   } } };
   assert.equal(shiftSnapshot(closed, venue.source, "open"), undefined);
   assert.deepEqual(shiftTotals(closed, [venue.source]).open, { count: 0, total: 0, discount: 0 });
+  assert.equal(shiftTotals(closed, [venue.source]).openPartial, false);
   assert.equal(shiftTotals(closed, [venue.source]).closed.total, 650);
   assert.deepEqual(allShiftOrders(closed).map((order) => order.mode), ["closed", "closed"]);
 
@@ -81,7 +82,20 @@ test("disconnected open orders retained by the server do not enter current total
     state: "error", lastKnown: { asOf: sample.snapshots[0].asOf, count: 1, total: 450 },
   } } };
   assert.equal(shiftTotals(offline, [venue.source]).open, null);
+  assert.equal(shiftTotals(offline, [venue.source]).openPartial, false);
   assert.equal(shiftTotals(offline, [venue.source]).closed.total, 650);
+
+  const live = { source: "live-pos", id: "live", name: "Открытая точка" };
+  const mixed = { ...offline, venues: [venue, live],
+    snapshots: [...offline.snapshots, { ...sample.snapshots[0], source: live.source,
+      orders: [{ id: "c", total: 237, discount: 0 }] }],
+    closedDay: { ...sample.closedDay, snapshots: [...sample.closedDay.snapshots,
+      { ...sample.closedDay.snapshots[0], source: live.source, orders: [] }] },
+  };
+  const totals = shiftTotals(mixed, [venue.source, live.source]);
+  assert.deepEqual(totals.open, { count: 1, total: 237, discount: 0 });
+  assert.equal(totals.openPartial, true);
+  assert.equal(totals.closed.count, 2);
 });
 
 test("missing optional discount stays unknown while reported zero stays zero", () => {
