@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { allShiftOrders, canViewShiftNow, groupShiftOrders, searchShiftOrder, shiftSnapshot, shiftTotals, visibleShiftDiscount } from "../src/shiftNowModel.ts";
+import { allShiftOrders, canViewShiftNow, groupShiftOrders, searchShiftOrder, shiftLastKnown, shiftSnapshot, shiftTotals, visibleShiftDiscount } from "../src/shiftNowModel.ts";
 
 const venue = { source: "sample-pos", id: "sample", name: "Учебная точка" };
 const sample = {
@@ -51,6 +51,27 @@ test("rollover and expiry discard the prior closed day", () => {
 test("incomplete snapshots never produce authoritative totals", () => {
   const partial = { ...sample, snapshots: [{ ...sample.snapshots[0], complete: false }] };
   assert.equal(shiftTotals(partial, [venue.source]).open, null);
+});
+
+test("confirmed cash shift closure cannot show earlier orders as open", () => {
+  const closed = { ...sample, sources: { [venue.source]: {
+    state: "cash_shift_closed", lastKnown: { asOf: sample.snapshots[0].asOf, count: 1, total: 450 },
+  } } };
+  assert.equal(shiftSnapshot(closed, venue.source, "open"), undefined);
+  assert.equal(shiftTotals(closed, [venue.source]).open, null);
+  assert.equal(shiftTotals(closed, [venue.source]).closed.total, 650);
+  assert.deepEqual(allShiftOrders(closed).map((order) => order.mode), ["closed", "closed"]);
+
+  const confirmedEmpty = { ...closed, snapshots: [{ ...sample.snapshots[0], orders: [] }] };
+  assert.deepEqual(shiftTotals(confirmedEmpty, [venue.source]).open, { count: 0, total: 0, discount: 0 });
+});
+
+test("last known open data is a fallback when a current snapshot is missing", () => {
+  const lastKnown = { asOf: sample.snapshots[0].asOf, count: 1, total: 450 };
+  const source = { state: "error", expired: true, lastKnown };
+  assert.deepEqual(shiftLastKnown(source, false), lastKnown);
+  assert.equal(shiftLastKnown(source, true), undefined);
+  assert.equal(shiftLastKnown({ ...source, lastKnown: { ...lastKnown, asOf: "invalid" } }, false), undefined);
 });
 
 test("missing optional discount stays unknown while reported zero stays zero", () => {

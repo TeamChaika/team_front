@@ -36,6 +36,21 @@ test("incomplete or expired venue does not turn missing values into zero", () =>
   assert.equal(isTelegramShiftOverview({ ...overview, venues: [{ ...overview.venues[0], open: mode(0, NaN, 0) }] }), false);
 });
 
+test("confirmed cash shift closure excludes carried-over open orders from totals and freshness", () => {
+  const open = {
+    ...mode(1, 300, 0), state: "cash_shift_closed", asOf: "2026-11-30T16:00:00+03:00",
+    lastKnown: { asOf: "2026-11-30T14:00:00+03:00", count: 1, total: 300 },
+  };
+  const closed = { ...overview, venues: [{ ...overview.venues[0], open }] };
+  assert.equal(isTelegramShiftOverview(closed), true);
+  assert.equal(telegramShiftTotals(closed, "all").open, null);
+  assert.equal(telegramShiftLatest(closed.venues), closed.venues[0].closed.asOf);
+
+  const confirmedEmpty = { ...closed, venues: [{ ...closed.venues[0], open: { ...open, count: 0, total: 0 } }] };
+  assert.equal(telegramShiftTotals(confirmedEmpty, "all").open.total, 0);
+  assert.equal(telegramShiftLatest(confirmedEmpty.venues), open.asOf);
+});
+
 test("poll interval uses server value only when valid", () => {
   assert.equal(telegramShiftInterval(30000), 30000);
   assert.equal(telegramShiftInterval(0), 15000);

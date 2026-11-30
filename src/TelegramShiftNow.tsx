@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { IconRefresh } from "@tabler/icons-react";
-import { shiftTimestamp } from "./shiftNowModel";
-import { isTelegramShiftOverview, telegramShiftInterval, telegramShiftLatest, telegramShiftTotals,
+import { isCashShiftClosed, shiftLastKnown, shiftTimestamp, type ShiftMode } from "./shiftNowModel";
+import { isTelegramShiftOverview, telegramShiftInterval, telegramShiftLatest, telegramShiftModeCurrent, telegramShiftTotals,
   type TelegramShiftMode, type TelegramShiftOverview } from "./telegramShiftModel";
 import "./shiftNow.css";
 import "./telegramShift.css";
@@ -64,16 +64,23 @@ const time = (value: string | null) => {
 const stateText: Record<string, string> = {
   waiting: "Ожидаем обновление", error: "Не удалось обновить", unconfigured: "Источник не настроен",
 };
-function ModeCell({ mode, label }: { mode: TelegramShiftMode; label: string }) {
-  const current = !mode.expired && mode.complete;
-  const status = mode.expired ? "Данные устарели" : stateText[mode.state];
-  const updated = !mode.expired ? time(mode.asOf) : null;
+function ModeCell({ mode, kind }: { mode: TelegramShiftMode; kind: ShiftMode }) {
+  const current = telegramShiftModeCurrent(mode);
+  const cashShiftClosed = kind === "open" && isCashShiftClosed(mode);
+  const lastKnown = kind === "open" ? shiftLastKnown(mode, current) : undefined;
+  const status = cashShiftClosed ? "Кассовая смена закрыта"
+    : mode.expired ? "Данные устарели" : stateText[mode.state];
+  const updated = !lastKnown && !mode.expired && (!cashShiftClosed || current) ? time(mode.asOf) : null;
+  const orderCount = lastKnown?.count ?? (cashShiftClosed && !current ? null : mode.count);
+  const amount = lastKnown ? money(lastKnown.total) : current ? money(mode.total) : cashShiftClosed ? "—"
+    : mode.expired || mode.count == null ? "Нет данных" : "Неполные данные";
   return <span className="shift-venue-row">
-    <span className="shift-venue-label">{label}{mode.count != null && <span>{count(mode.count)}</span>}</span>
-    <b>{current ? money(mode.total) : mode.expired || mode.count == null ? "Нет данных" : "Неполные данные"}</b>
+    <span className="shift-venue-label">{kind === "open" ? "Открытые" : "Закрытые"}{orderCount != null && <span>{count(orderCount)}</span>}</span>
+    <b>{amount}</b>
     <small className="shift-venue-status">
       {updated && <time dateTime={mode.asOf ?? undefined} title={`${updated} МСК`}>{updated}</time>}
-      {status ? <span>{status}</span> : !updated && "Время неизвестно"}
+      {lastKnown && <time dateTime={lastKnown.asOf}>Последние данные · {shiftTimestamp(lastKnown.asOf, true)} МСК</time>}
+      {status ? <span className={cashShiftClosed ? "shift-venue-cash-closed" : undefined}>{status}</span> : !updated && !lastKnown && "Время неизвестно"}
     </small>
   </span>;
 }
@@ -157,6 +164,7 @@ export default function TelegramShiftNow() {
   const latest = telegramShiftLatest(activeVenues);
   const notices = activeVenues.flatMap((venue) => (["open", "closed"] as const).flatMap((key) => {
       const mode = venue[key];
+      if (key === "open" && isCashShiftClosed(mode)) return [];
       if (mode.expired || mode.state === "error") return [`${venue.name}: ${key === "open" ? "открытые" : "закрытые"} данные недоступны.`];
       if (!mode.complete) return [`${venue.name}: ${key === "open" ? "открытые" : "закрытые"} данные неполные.`];
       return [];
@@ -204,8 +212,8 @@ export default function TelegramShiftNow() {
               aria-pressed={selected === venue.source} onClick={() => setSource(venue.source)}>
               <strong>{venue.name}</strong>
               <span className="shift-venue-metrics">
-                <ModeCell mode={venue.open} label="Открытые" />
-                <ModeCell mode={venue.closed} label="Закрытые" />
+                <ModeCell mode={venue.open} kind="open" />
+                <ModeCell mode={venue.closed} kind="closed" />
               </span>
             </button>)}
           </div>

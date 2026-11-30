@@ -4,7 +4,7 @@ import { IconRefresh, IconSearch } from "@tabler/icons-react";
 import { api } from "./api";
 import { PageTitle } from "./pages";
 import {
-  allShiftOrders, groupShiftOrders, searchShiftOrder, shiftOrders, shiftSnapshot, shiftTimestamp,
+  allShiftOrders, groupShiftOrders, isCashShiftClosed, searchShiftOrder, shiftLastKnown, shiftOrders, shiftSnapshot, shiftTimestamp,
   shiftTotals, visibleShiftDiscount, type DisplayOrder, type ShiftGrouping, type ShiftMode, type ShiftPayload,
   type ShiftItem,
 } from "./shiftNowModel";
@@ -32,15 +32,16 @@ function orderTitle(order: DisplayOrder) {
 function sourceNotice(payload: ShiftPayload, sources: string[], modes: ShiftMode[]) {
   const messages: string[] = [];
   for (const mode of modes) {
-    const absent = sources.filter((source) => !shiftSnapshot(payload, source, mode));
-    const partial = sources.filter((source) => {
+    const group = mode === "open" ? payload : payload.closedDay;
+    const expectedSources = mode === "open" ? sources.filter((source) => !isCashShiftClosed(group?.sources?.[source])) : sources;
+    const absent = expectedSources.filter((source) => !shiftSnapshot(payload, source, mode));
+    const partial = expectedSources.filter((source) => {
       const item = shiftSnapshot(payload, source, mode);
       return item && item.complete !== true;
     });
     if (absent.length) messages.push(`${modeLabels[mode]}: нет данных по ${absent.length} из ${sources.length} точек.`);
     if (partial.length) messages.push(`${modeLabels[mode]}: неполные данные по ${partial.length} из ${sources.length} точек.`);
-    const group = mode === "open" ? payload : payload.closedDay;
-    const failing = sources.filter((source) => group?.sources?.[source]?.state === "error" || group?.sources?.[source]?.expired);
+    const failing = expectedSources.filter((source) => group?.sources?.[source]?.state === "error" || group?.sources?.[source]?.expired);
     if (failing.length) messages.push(`${modeLabels[mode]}: источник временно недоступен по ${failing.length} из ${sources.length} точек.`);
   }
   return messages;
@@ -102,15 +103,23 @@ function VenueCard({ payload, venue, active, onClick }: {
         const total = orders.every((order) => Number.isFinite(order.total))
           ? orders.reduce((sum, order) => sum + order.total!, 0) : null;
         const state = (mode === "open" ? payload.sources : payload.closedDay?.sources)?.[venue.source];
-        const status = state?.expired ? "Данные устарели" : stateLabels[state?.state ?? ""];
+        const cashShiftClosed = mode === "open" && isCashShiftClosed(state);
+        const lastKnown = mode === "open" ? shiftLastKnown(state, snapshot?.complete === true) : undefined;
+        const status = cashShiftClosed ? "Кассовая смена закрыта"
+          : state?.expired ? "Данные устарели" : stateLabels[state?.state ?? ""];
         const timestamp = snapshot?.asOf ? Date.parse(snapshot.asOf) : NaN;
-        const showTime = Number.isFinite(timestamp) && !state?.expired;
+        const showTime = !lastKnown && Number.isFinite(timestamp) && !state?.expired;
+        const count = lastKnown?.count ?? (snapshot ? orders.length : undefined);
+        const amount = lastKnown ? formatMoney(lastKnown.total)
+          : snapshot?.complete ? formatMoney(total)
+          : snapshot ? "Неполные данные" : cashShiftClosed ? "—" : "Нет данных";
         return <span key={mode} className="shift-venue-row">
-          <span className="shift-venue-label">{modeLabels[mode]}{snapshot && <span>{formatNumber(orders.length)}</span>}</span>
-          <b>{snapshot ? (snapshot.complete ? formatMoney(total) : "Неполные данные") : "Нет данных"}</b>
+          <span className="shift-venue-label">{modeLabels[mode]}{count != null && <span>{formatNumber(count)}</span>}</span>
+          <b>{amount}</b>
           <small className="shift-venue-status">
             {showTime && <time dateTime={snapshot?.asOf ?? undefined} title={`${shiftTimestamp(snapshot?.asOf)} МСК`}>{venueClock.format(timestamp)}</time>}
-            {status ? <span>{status}</span> : !showTime && "Время неизвестно"}
+            {lastKnown && <time dateTime={lastKnown.asOf}>Последние данные · {shiftTimestamp(lastKnown.asOf, true)} МСК</time>}
+            {status ? <span className={cashShiftClosed ? "shift-venue-cash-closed" : undefined}>{status}</span> : !showTime && !lastKnown && "Время неизвестно"}
           </small>
         </span>;
       })}

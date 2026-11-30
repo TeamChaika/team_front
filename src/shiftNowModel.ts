@@ -18,7 +18,8 @@ export type ShiftSnapshot = {
   source: string; day?: string; asOf?: string; complete?: boolean;
   discountTotal?: number | null; orders: ShiftOrder[];
 };
-export type ShiftSource = { state?: string; detail?: string; expired?: boolean };
+type ShiftLastKnown = { asOf: string; count: number; total: number | null };
+export type ShiftSource = { state?: string; detail?: string; expired?: boolean; lastKnown?: ShiftLastKnown };
 export type ShiftPayload = {
   snapshots?: ShiftSnapshot[];
   sources?: Record<string, ShiftSource>;
@@ -36,11 +37,23 @@ const time = (value?: string | null) => {
   const parsed = Date.parse(/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(value) ? value.replace(" ", "T") + "+03:00" : value);
   return Number.isNaN(parsed) ? -Infinity : parsed;
 };
+export function isCashShiftClosed(source?: ShiftSource) {
+  return source?.state === "cash_shift_closed";
+}
+export function shiftLastKnown(source: ShiftSource | undefined, current: boolean) {
+  const snapshot = source?.lastKnown;
+  return !current && snapshot && typeof snapshot.asOf === "string" && Number.isFinite(time(snapshot.asOf)) &&
+    Number.isSafeInteger(snapshot.count) && snapshot.count >= 0 &&
+    (snapshot.total === null || Number.isFinite(snapshot.total)) ? snapshot : undefined;
+}
 export function shiftSnapshot(payload: ShiftPayload, source: string, mode: ShiftMode) {
   const group = mode === "open" ? payload : payload.closedDay;
-  if (group?.sources?.[source]?.expired === true) return undefined;
+  const state = group?.sources?.[source];
+  if (state?.expired === true) return undefined;
+  const cashShiftClosed = mode === "open" && isCashShiftClosed(state);
   const expectedDay = mode === "closed" && validDay(payload.closedDay?.day) ? payload.closedDay?.day : undefined;
   return group?.snapshots?.find((item) => item?.source === source && Array.isArray(item.orders) &&
+    (!cashShiftClosed || (item.complete === true && item.orders.length === 0)) &&
     (mode === "open" || (validDay(item.day) && (!expectedDay || item.day === expectedDay))));
 }
 export function shiftOrders(payload: ShiftPayload, venue: { source: string; name: string }, mode: ShiftMode) {
@@ -125,9 +138,10 @@ export function visibleShiftDiscount(totals: ReturnType<typeof shiftTotals>) {
   if (open != null) return { label: "Скидки по открытым", value: open };
   return { label: "Сумма скидок", value: null };
 }
-export function shiftTimestamp(value?: string | null) {
+export function shiftTimestamp(value?: string | null, includeYear = false) {
   const stamp = time(value);
   return Number.isFinite(stamp) ? new Intl.DateTimeFormat("ru-RU", {
-    timeZone: "Europe/Moscow", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"
+    timeZone: "Europe/Moscow", day: "numeric", month: "short", year: includeYear ? "numeric" : undefined,
+    hour: "2-digit", minute: "2-digit",
   }).format(stamp).replace(/\s?г\./, "") : "—";
 }
