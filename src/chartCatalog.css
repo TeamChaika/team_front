@@ -168,17 +168,17 @@
   font-size: 11px;
 }
 .chart-name {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 10px;
   color: #8ed7ef;
   font-size: 13px;
   font-weight: 600;
 }
-.chart-name svg {
-  vertical-align: -2px;
-}
-.chart-table small {
+.chart-name small {
   color: #9eb1c6;
-  margin-left: 10px;
-  white-space: nowrap;
+  font-weight: 400;
 }
 .chart-row-path {
   display: block;
@@ -278,10 +278,9 @@
     font-size: 11px;
     color: var(--muted);
   }
-  .chart-table small {
-    display: block;
-    margin: 4px 0 0;
-    white-space: normal;
+  .chart-name small {
+    flex-basis: 100%;
+    margin-top: 4px;
   }
   .chart-toolbar form > button {
     padding-inline: 11px;
