@@ -1,0 +1,176 @@
+.chart-recipe {
+  min-width: 0;
+  padding: 18px 20px 24px;
+  color: #e7eef7;
+  overflow-wrap: anywhere;
+}
+
+.chart-recipe-article {
+  margin: 0 0 5px;
+  color: #9eb1c6;
+  font-size: 12px;
+}
+
+.chart-recipe h2 {
+  margin: 0 0 18px;
+  font-size: 19px;
+  line-height: 1.35;
+  font-weight: 650;
+}
+
+.chart-recipe-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+  gap: 12px;
+  margin: 0 0 22px;
+  padding: 0 0 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.chart-recipe-facts div,
+.chart-recipe-facts dd {
+  min-width: 0;
+  margin: 0;
+}
+
+.chart-recipe-facts dt,
+.chart-recipe-table thead,
+.chart-recipe-table td::before {
+  color: #9eb1c6;
+  font-size: 11px;
+}
+
+.chart-recipe-facts dd {
+  margin-top: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-recipe-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.chart-recipe h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.chart-recipe-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 12px;
+}
+
+.chart-recipe-table :is(th, td) {
+  min-width: 0;
+  padding: 10px 6px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.chart-recipe-table th:first-child {
+  width: 40%;
+}
+
+.chart-recipe-table thead th {
+  font-weight: 500;
+}
+
+.chart-recipe-table tbody th {
+  font-weight: 500;
+  font-size: 13px;
+  white-space: normal;
+}
+
+.chart-recipe-table td {
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-recipe-table a {
+  color: #8ed7ef;
+  text-decoration: none;
+}
+
+.chart-recipe-table a:hover {
+  text-decoration: underline;
+}
+
+.chart-recipe-table td::before {
+  display: none;
+}
+
+.chart-recipe-empty {
+  margin: 0;
+  padding: 14px 0;
+  color: #9eb1c6;
+  font-size: 13px;
+}
+
+.chart-recipe-technology {
+  margin-top: 22px;
+}
+
+.chart-recipe-technology p {
+  margin: 10px 0 0;
+  white-space: pre-wrap;
+  line-height: 1.55;
+  font-size: 13px;
+}
+
+@container (max-width: 429px) {
+  .chart-recipe {
+    padding: 16px 14px 22px;
+  }
+
+  .chart-recipe-table,
+  .chart-recipe-table tbody {
+    display: block;
+  }
+
+  .chart-recipe-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .chart-recipe-table tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 8px;
+    border-bottom: 1px solid var(--border);
+    padding: 12px 0;
+  }
+
+  .chart-recipe-table :is(th, td) {
+    display: block;
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .chart-recipe-table th:first-child {
+    grid-column: 1 / -1;
+    width: auto;
+    margin-bottom: 9px;
+    font-size: 13px;
+  }
+
+  .chart-recipe-table td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 4px;
+  }
+}
