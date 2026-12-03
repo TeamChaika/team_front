@@ -78,6 +78,7 @@ import {
 const BalancesPage = lazy(() =>
   import("./BalancesPage").then((module) => ({ default: module.BalancesPage })),
 );
+const ChartCatalog = lazy(() => import("./ChartCatalog"));
 import { Overview } from "./Overview";
 import { KITCHEN_HEATMAP_PATH } from "./kitchenHeatmap";
 import { canViewShiftNow } from "./shiftNowModel";
@@ -874,6 +875,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
               {currentAllowed &&
                 location.pathname !== KITCHEN_HEATMAP_PATH &&
                 location.pathname !== "/shift-now" &&
+                (tenant || currentSection !== "charts") &&
                 !commercialWorkspace &&
                 !(
                   meta.documents_enabled &&
@@ -1201,7 +1203,9 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                               key={s.path}
                               path={s.path}
                               element={
-                                s.path === "/invoices" ||
+                                s.path === "/charts" && !tenant ? (
+                                  <ChartCatalog />
+                                ) : s.path === "/invoices" ||
                                 s.path === "/outgoing" ? (
                                   <CommercialInvoices
                                     key={s.path}
