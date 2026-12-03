@@ -1250,6 +1250,8 @@ export function DetailPage({ resource }: { resource: string }) {
   const location = useLocation();
   const returnQuery = location.state?.purchasePricesSearch;
   const priceList = resource === "products" && typeof returnQuery === "string";
+  const chartsSearch = location.state?.chartsSearch;
+  const chartList = resource === "charts" && typeof chartsSearch === "string";
   const state = useData<{
     header: Row;
     items: Row[];
@@ -1260,7 +1262,8 @@ export function DetailPage({ resource }: { resource: string }) {
     <>
       <Link
         className="back-link"
-        to={priceList ? { pathname: "/purchase-prices", search: returnQuery } : "/" + resource}
+        to={priceList ? { pathname: "/purchase-prices", search: returnQuery }
+          : chartList ? { pathname: "/charts", search: chartsSearch } : "/" + resource}
       >
         <IconArrowLeft size={16} /> {priceList ? "Назад к закупочным ценам" : "Назад к списку"}
       </Link>

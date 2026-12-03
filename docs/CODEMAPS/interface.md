@@ -19,7 +19,8 @@
 Действие «Распределить по заведениям» открывает форму в режиме распределения: пока не выбраны хотя бы два действующих заведения, сохранение закрыто и исходный `PATCH` невозможен. Действие «Изменить» допускает сохранение прямого расхода только с исходным заведением.
 
 | `/sales/kitchen-heatmap` | [KitchenHeatmapPage.tsx](../../src/KitchenHeatmapPage.tsx) → `GET /sales/kitchen/heatmap`; доступ к продажам и `meta.kitchen_heatmap_enabled=true` |
-| `/cash-shifts`, `/invoices`, `/outgoing`, `/products`, `/charts`, `/employees`, `/events` | `ResourcePage` в [pages.tsx](../../src/pages.tsx); `GET /resources/:resource` |
+| `/cash-shifts`, `/invoices`, `/outgoing`, `/products`, `/employees`, `/events` | `ResourcePage` в [pages.tsx](../../src/pages.tsx), `GET /resources/:resource` |
+| `/charts` | [ChartCatalog](../../src/ChartCatalog.tsx) показывает дерево групп iiko и список техкарт с учётом подпапок. `GET /resources/charts?view=folders` и `GET /resources/charts?folder=…&q=…&offset=…`. На клиентских доменах остаётся `ResourcePage`. |
 | `/:resource/:id` | `DetailPage` в [pages.tsx](../../src/pages.tsx); `GET /resources/:resource/:id` |
 | `/events/topology` | `TopologyPage` в [pages.tsx](../../src/pages.tsx); `GET /topology` |
 | `/balances` | [BalancesPage.tsx](../../src/BalancesPage.tsx), [BalanceSearch.tsx](../../src/BalanceSearch.tsx); `GET /resources/balances` |
