@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Button, CloseButton, TextInput } from "@mantine/core";
 import {
-  IconArrowUpRight,
   IconChevronDown,
   IconChevronRight,
   IconFolder,
@@ -351,11 +350,11 @@ function ChartResults({
                         to={"/charts/" + row.id}
                         state={{ chartsSearch: list.toString() }}
                       >
-                        {String(row.title)} <IconArrowUpRight size={14} />
+                        <span>{String(row.title)}</span>
+                        {row.num != null && row.num !== "" && (
+                          <small>Арт. {String(row.num)}</small>
+                        )}
                       </Link>
-                      {row.num != null && row.num !== "" && (
-                        <small>Арт. {String(row.num)}</small>
-                      )}
                       {row.group !== folder && folders?.byId.has(row.group) && (
                         <Link
                           className="chart-row-path"
