@@ -20,7 +20,7 @@
 
 | `/sales/kitchen-heatmap` | [KitchenHeatmapPage.tsx](../../src/KitchenHeatmapPage.tsx) → `GET /sales/kitchen/heatmap`; доступ к продажам и `meta.kitchen_heatmap_enabled=true` |
 | `/cash-shifts`, `/invoices`, `/outgoing`, `/products`, `/employees`, `/events` | `ResourcePage` в [pages.tsx](../../src/pages.tsx), `GET /resources/:resource` |
-| `/charts` | [ChartCatalog](../../src/ChartCatalog.tsx) показывает дерево групп iiko и список техкарт с учётом подпапок. `GET /resources/charts?view=folders` и `GET /resources/charts?folder=…&q=…&offset=…`. На клиентских доменах остаётся `ResourcePage`. |
+| `/charts` | [ChartCatalog](../../src/ChartCatalog.tsx) получает дерево через `GET /resources/charts?view=folders` и список с учётом подпапок через `GET /resources/charts?folder=…&q=…&offset=…`. Параметр `chart` в адресе страницы выбирает версию для [правой панели](../../src/ChartRecipe.tsx). Панель использует `GET /resources/charts/:id` без повторной загрузки списка. Стрелки переключают версии на открытой странице. На клиентских доменах остаётся `ResourcePage`. |
 | `/:resource/:id` | `DetailPage` в [pages.tsx](../../src/pages.tsx); `GET /resources/:resource/:id` |
 | `/events/topology` | `TopologyPage` в [pages.tsx](../../src/pages.tsx); `GET /topology` |
 | `/balances` | [BalancesPage.tsx](../../src/BalancesPage.tsx), [BalanceSearch.tsx](../../src/BalanceSearch.tsx); `GET /resources/balances` |

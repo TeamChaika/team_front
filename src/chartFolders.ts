@@ -1,3 +1,20 @@
+import { reconciledQuantity } from "./documentModel.ts";
+
+// Keep fractional norms from iiko, even below the dashboard's usual precision.
+export function chartAmount(value: unknown): string {
+  if (value == null || value === "") return "—";
+  if (typeof value === "number") return reconciledQuantity(value);
+  const text = String(value);
+  if (/^[+-]?\d+(?:\.\d+)?$/.test(text)) return reconciledQuantity(text);
+  if (/^[+-]?\d+(?:\.\d+)?e[+-]?\d+$/i.test(text)) {
+    const [digits, exponent] = text.toLowerCase().split("e");
+    if (digits.length <= 15 && Math.abs(Number(exponent)) < 50)
+      return reconciledQuantity(Number(text));
+    return text.replace(".", ",");
+  }
+  return text;
+}
+
 export type Folder = {
   id: string;
   parent_id: string | null;
@@ -78,4 +95,20 @@ export function selectionFrom(params: URLSearchParams) {
     q: (params.get("q") ?? "").trim().slice(0, 150),
     offset: offset <= 100000 ? offset : 0,
   };
+}
+
+// Only a chart version UUID belongs in a detail request (never a product id
+// or a path supplied by an arbitrary link).
+const versionId = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
+
+export function selectedChart(params: URLSearchParams) {
+  const id = params.get("chart") ?? "";
+  return versionId.test(id) ? id.toLowerCase() : "";
+}
+
+export function chartParams(list: URLSearchParams, id: string) {
+  const params = new URLSearchParams(list);
+  if (id) params.set("chart", id);
+  else params.delete("chart");
+  return params;
 }

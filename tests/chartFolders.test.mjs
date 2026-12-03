@@ -6,6 +6,9 @@ import {
   matchFolders,
   listParams,
   selectionFrom,
+  selectedChart,
+  chartParams,
+  chartAmount,
   UNGROUPED,
 } from "../src/chartFolders.ts";
 
@@ -17,6 +20,16 @@ const groups = [
   ["salad", "a", "Зелёные салаты", 4],
 ].map(([id, parent_id, name, count]) => ({ id, parent_id, name, count }));
 const folders = folderIndex({ total: 18, ungrouped: 7, folders: groups });
+
+test("recipe quantities keep tiny values and distinguish an absent norm from zero", () => {
+  for (const value of ["0.0000007300", "7.3E-7", 7.3e-7])
+    assert.equal(chartAmount(value), "0,00000073");
+  assert.equal(chartAmount("0.35000"), "0,35");
+  assert.equal(chartAmount("0.1234567890123456789"), "0,1234567890123456789");
+  for (const value of ["0E-8", 0]) assert.equal(chartAmount(value), "0");
+  for (const value of [null, undefined, ""])
+    assert.equal(chartAmount(value), "—");
+});
 
 test("sort siblings naturally and keep identical names under their own iiko parents", () => {
   assert.deepEqual(folders.children.get(""), ["a", "b", UNGROUPED]);
@@ -30,6 +43,24 @@ test("sort siblings naturally and keep identical names under their own iiko pare
   );
   assert.equal(folders.byId.get("a").count, 5);
   assert.deepEqual(folderPath(folders, "missing"), []);
+});
+test("selecting and replacing a chart keeps the same search, branch and page", () => {
+  const id = "abcddcba-1234-1234-fedc-ab1234567890";
+  const id2 = "abcddcba-1234-1234-fedc-ab1234567891";
+  const page = listParams(UNGROUPED, "Борщ & сметана", 100);
+  const chosen = chartParams(page, id);
+  const next = chartParams(chosen, id2);
+  assert.equal(selectedChart(page), "");
+  assert.equal(selectedChart(chosen), id);
+  assert.equal(selectedChart(next), id2);
+  assert.deepEqual(selectionFrom(next), selectionFrom(page));
+  assert.equal(chartParams(next, "").toString(), page.toString());
+  assert.equal(
+    selectedChart(new URLSearchParams({ chart: id.toUpperCase() })),
+    id,
+  );
+  for (const invalid of ["../other", "a", id + "/1", "first", "null"])
+    assert.equal(selectedChart(new URLSearchParams({ chart: invalid })), "");
 });
 test("folder lookup returns matches and their ancestors even for collapsed branches", () => {
   assert.deepEqual(
