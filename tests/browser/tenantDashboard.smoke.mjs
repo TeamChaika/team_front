@@ -206,12 +206,20 @@ try {
           partial: true,
           available: true,
           observed_at: "2026-10-09T12:00:00Z",
-          totals: { quantity: 42, checks: 7, guests: 8, revenue: 1234 },
+          totals: {
+            quantity: indicatorQueries >= 4 ? 45 : 42,
+            checks: 7,
+            guests: 8,
+            revenue: 1234,
+          },
         };
         return json({
           status: "ready",
           source: "iiko_api",
           observed_at: "2026-10-09T12:00:00Z",
+          ...(indicatorQueries === 3
+            ? { stale: true, refresh_error: "provider_unavailable" }
+            : {}),
           current,
           previous: {
             ...current,
@@ -314,6 +322,37 @@ try {
   await page.getByRole("button", { name: "Обновить показатели" }).click();
   await manualIndicatorResponse;
   assert.equal(indicatorQueries, 3, "manual refresh adds one aggregate query");
+  await page.locator(".indicators-shared-notice").waitFor();
+  assert.equal(await page.locator(".indicator-card").count(), 14);
+  assert.equal(await page.locator(".indicators-shared-notice").count(), 1);
+  assert.match(
+    await page.locator(".indicators-shared-notice").innerText(),
+    /Обновление задерживается\. Показаны последние данные\./,
+  );
+  assert.equal(await page.locator(".indicator-error-text").count(), 0);
+  assert.equal(
+    await page
+      .locator('[data-metric="quantity"] .indicator-current')
+      .innerText(),
+    "42",
+  );
+  const recoveredIndicatorResponse = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/indicators/query" &&
+      response.status() === 200,
+  );
+  await page.getByRole("button", { name: "Обновить показатели" }).click();
+  await recoveredIndicatorResponse;
+  await page
+    .locator(".indicators-shared-notice")
+    .waitFor({ state: "detached" });
+  assert.equal(
+    await page
+      .locator('[data-metric="quantity"] .indicator-current')
+      .innerText(),
+    "45",
+  );
+  assert.equal(indicatorQueries, 4, "recovery adds one aggregate query");
   await verifySalesScopes(page);
   await verifyOverviewScope(context);
   await verifyPurchasePrices(context, await initialMeta);

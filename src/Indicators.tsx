@@ -33,6 +33,7 @@ import { periods, presets, type Preset } from "./indicatorPeriods";
 import { indicatorErrorMessage } from "./indicatorErrors";
 import {
   indicatorCards,
+  indicatorSharedNotice,
   startIndicatorBatchRefresh,
   updateIndicatorCard,
   type IndicatorSnapshot,
@@ -296,22 +297,17 @@ export function Indicators() {
     setSearch("");
     setFilterOpen(true);
   }
-  const visibleCards = visibleKeys
-    .split(",")
-    .map((key) => cards[key])
-    .filter(Boolean);
+  const activeKeys = visibleKeys.split(",").filter(Boolean);
+  const visibleCards = activeKeys.map((key) => cards[key]).filter(Boolean);
   const ready = visibleCards.flatMap((c) => (c.report ? [c.report] : []));
   const observed = ready
     .map((r) => r.observed_at)
     .sort()
     .at(0);
-  const refreshDelayed = visibleCards.some(
-    (c) => c.error || c.report?.refresh_error,
-  );
+  const sharedNotice = indicatorSharedNotice(cards, activeKeys);
   const refreshing = visibleCards.some(
     (c) => c.refreshing || c.report?.refreshing,
   );
-  const stale = ready.some((r) => r.stale);
   const detailReport = detail ? cards[detail.key]?.report : null;
   const options = field ? dictionary?.options[field] || [] : [];
   const optionBusy = dictionaryBusy;
@@ -508,17 +504,24 @@ export function Indicators() {
             : ""}
         </span>
         <span role="status">
-          {refreshDelayed
-            ? "Обновление задерживается · показаны последние данные"
-            : refreshing
-              ? "Обновление…"
-              : stale
-                ? "Ожидается обновление данных"
-                : period.end === today
-                  ? "Сегодня — на текущий момент"
-                  : ""}
+          {refreshing
+            ? "Обновление…"
+            : sharedNotice
+              ? ""
+              : period.end === today
+                ? "Сегодня — на текущий момент"
+                : ""}
         </span>
       </div>
+      {sharedNotice && (
+        <Alert
+          className="indicators-shared-notice"
+          color={sharedNotice.error ? "red" : "orange"}
+          role="status"
+        >
+          {sharedNotice.text}
+        </Alert>
+      )}
       <div className="indicators-grid">
         {ordered
           .filter((m) => !preferences.hidden.includes(m.key))
@@ -605,7 +608,7 @@ export function Indicators() {
                     </span>
                   )}
                 </button>
-                {card?.error && (
+                {card?.error && card.error !== sharedNotice?.sharedError && (
                   <span className="indicator-error-text" title={card.error}>
                     {card.error}
                   </span>
