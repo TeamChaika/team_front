@@ -27,6 +27,14 @@ export type ShiftPayload = {
   intervalMs?: number;
   venues?: { source: string; id: string; name: string }[];
 };
+export const SHIFT_WAITING_POLL_MS = 3000;
+export const SHIFT_WAITING_POLL_LIMIT = 5;
+export function shiftNeedsWaitingPoll(payload: ShiftPayload) {
+  return (payload.venues ?? []).some(({ source }) =>
+    ((payload.sources?.[source]?.state === "waiting") && !shiftSnapshot(payload, source, "open")) ||
+    ((payload.closedDay?.sources?.[source]?.state === "waiting") && !shiftSnapshot(payload, source, "closed"))
+  );
+}
 export type DisplayOrder = ShiftOrder & {
   mode: ShiftMode; source: string; venueName: string; key: string; identity: string;
 };

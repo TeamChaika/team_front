@@ -5,6 +5,7 @@ npm run build
 BROWSER_CHANNEL=chrome node tests/browser/tenantDashboard.smoke.mjs
 BROWSER_CHANNEL=chrome node tests/browser/purchaseDigest.mjs
 BROWSER_CHANNEL=chrome node tests/browser/profitLoss.mjs
+BROWSER_CHANNEL=chrome node tests/browser/shiftNowCold.mjs
 ```
 
 Нужен доступный пакет `playwright` и установленный Chrome. При необходимости
@@ -14,6 +15,8 @@ BROWSER_CHANNEL=chrome node tests/browser/profitLoss.mjs
 `purchaseDigest.mjs` проверяет вкладку рассылки в основной сборке: выбор канала по ссылке на сообщение, включение, отключение, конфликт версий и доступность по признаку из `/me`.
 
 `profitLoss.mjs` проверяет роли владельца, бухгалтерии и менеджера, мобильную форму, повтор после потери ответа, правку, аннулирование и историю расходов.
+
+`shiftNowCold.mjs` проверяет холодный `waiting` без ручного обновления, ограничение частых запросов, последний исторический агрегат, восстановление после ошибки, отсутствие старых заказов в текущих итогах и очистку при потере доступа. Все ответы подменяются локальными синтетическими данными.
 
 Проверка читает production-файлы `dist`; `DASHBOARD_DIST` меняет этот путь.
 Для SaaS entrypoint используйте `DASHBOARD_DIST=dist-saas-admin` и
