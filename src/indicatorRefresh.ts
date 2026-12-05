@@ -17,6 +17,17 @@ export type IndicatorReport = {
   next_refresh_at?: string | null;
 };
 export type IndicatorPending = { status: "loading"; retry_after: number };
+export type IndicatorBatchReport = Omit<
+  IndicatorReport,
+  "current" | "previous"
+> & {
+  current: Omit<IndicatorPeriod, "value"> & {
+    totals: Record<string, string | number | null>;
+  };
+  previous: Omit<IndicatorPeriod, "value"> & {
+    totals: Record<string, string | number | null>;
+  };
+};
 export type IndicatorCard = {
   report?: IndicatorReport;
   error?: string;
@@ -55,12 +66,11 @@ function pause(ms: number, signal: AbortSignal) {
   });
 }
 
-export function startIndicatorRefresh(options: {
+export function startIndicatorBatchRefresh(options: {
   keys: string[];
   request: (
-    key: string,
     signal: AbortSignal,
-  ) => Promise<IndicatorReport | IndicatorPending>;
+  ) => Promise<IndicatorBatchReport | IndicatorPending>;
   update: (key: string, patch: Partial<IndicatorCard>) => void;
   errorMessage: (error: unknown) => string;
   visibility: Pick<
@@ -70,25 +80,39 @@ export function startIndicatorRefresh(options: {
 }) {
   const controller = new AbortController();
   const { signal } = controller;
-  const queue: string[] = [];
-  const inFlight = new Set<string>();
-  let workers = 0;
-  async function load(key: string) {
-    inFlight.add(key);
-    options.update(key, { refreshing: true, error: undefined });
+  let inFlight = false;
+  async function load() {
+    inFlight = true;
+    for (const key of options.keys)
+      options.update(key, { refreshing: true, error: undefined });
     try {
       const deadline = Date.now() + 15 * 60_000;
       while (!signal.aborted) {
-        const result = await options.request(key, signal);
+        const result = await options.request(signal);
         if (signal.aborted) return;
         if (result.status === "ready") {
-          options.update(key, {
-            report: result,
-            refreshing: false,
-            error: result.refresh_error
-              ? "Обновление задерживается. Показаны последние данные."
-              : undefined,
-          });
+          const { current, previous, ...shared } = result;
+          for (const key of options.keys) {
+            const { totals: currentTotals, ...currentPeriod } = current;
+            const { totals: previousTotals, ...previousPeriod } = previous;
+            options.update(key, {
+              report: {
+                ...shared,
+                current: {
+                  ...currentPeriod,
+                  value: currentTotals[key] ?? null,
+                },
+                previous: {
+                  ...previousPeriod,
+                  value: previousTotals[key] ?? null,
+                },
+              },
+              refreshing: false,
+              error: result.refresh_error
+                ? "Обновление задерживается. Показаны последние данные."
+                : undefined,
+            });
+          }
           return;
         }
         if (Date.now() >= deadline)
@@ -100,27 +124,24 @@ export function startIndicatorRefresh(options: {
       }
     } catch (error) {
       if (!signal.aborted)
-        options.update(key, {
-          refreshing: false,
-          error: options.errorMessage(error),
-        });
+        for (const key of options.keys)
+          options.update(key, {
+            refreshing: false,
+            error: options.errorMessage(error),
+          });
     } finally {
-      inFlight.delete(key);
+      inFlight = false;
     }
   }
-  async function worker() {
-    workers++;
-    try {
-      while (queue.length && !signal.aborted) await load(queue.shift()!);
-    } finally {
-      workers--;
-    }
-  }
-  function refresh(keys = options.keys) {
-    if (signal.aborted || options.visibility.hidden) return;
-    for (const key of keys)
-      if (!queue.includes(key) && !inFlight.has(key)) queue.push(key);
-    while (queue.length && workers < 2) void worker();
+  function refresh() {
+    if (
+      signal.aborted ||
+      options.visibility.hidden ||
+      !options.keys.length ||
+      inFlight
+    )
+      return;
+    void load();
   }
   const visible = () => {
     if (!options.visibility.hidden) refresh();
@@ -129,7 +150,7 @@ export function startIndicatorRefresh(options: {
   options.visibility.addEventListener("visibilitychange", visible);
   refresh();
   return {
-    refresh: (key: string) => refresh([key]),
+    refresh,
     stop: () => {
       clearInterval(timer);
       options.visibility.removeEventListener("visibilitychange", visible);

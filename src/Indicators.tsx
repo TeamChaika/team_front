@@ -33,7 +33,7 @@ import { periods, presets, type Preset } from "./indicatorPeriods";
 import { indicatorErrorMessage } from "./indicatorErrors";
 import {
   indicatorCards,
-  startIndicatorRefresh,
+  startIndicatorBatchRefresh,
   updateIndicatorCard,
   type IndicatorSnapshot,
 } from "./indicatorRefresh";
@@ -153,7 +153,7 @@ export function Indicators() {
     queryKey: "",
     cards: {},
   });
-  const retryCard = useRef<(key: string) => void>(() => {});
+  const retryCard = useRef<() => void>(() => {});
   const [dictionary, setDictionary] = useState<Dictionary | null>(null);
   const [dictionaryBusy, setDictionaryBusy] = useState(false);
   const [dictionaryError, setDictionaryError] = useState("");
@@ -227,10 +227,10 @@ export function Indicators() {
       filters: JSON.parse(filterJson),
       include_archived: includeArchived,
     });
-    const refresh = startIndicatorRefresh({
+    const refresh = startIndicatorBatchRefresh({
       keys: visibleKeys.split(",").filter(Boolean),
-      request: (key, signal) =>
-        api(`/indicators/metric/${key}?${query}`, {
+      request: (signal) =>
+        api(`/indicators/query?${query}`, {
           method: "POST",
           body,
           signal,
@@ -568,7 +568,7 @@ export function Indicators() {
                   className="indicator-values"
                   onClick={() =>
                     !report && card?.error
-                      ? retryCard.current(metric.key)
+                      ? retryCard.current()
                       : setDetail(metric)
                   }
                   disabled={!report && !card?.error}
