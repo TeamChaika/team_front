@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { allShiftOrders, canViewShiftNow, groupShiftOrders, searchShiftOrder, shiftLastKnown, shiftSnapshot, shiftTotals, visibleShiftDiscount } from "../src/shiftNowModel.ts";
+import { allShiftOrders, canViewShiftNow, groupShiftOrders, searchShiftOrder, shiftLastKnown, shiftNeedsWaitingPoll, shiftSnapshot, shiftTotals, visibleShiftDiscount } from "../src/shiftNowModel.ts";
 
 const venue = { source: "sample-pos", id: "sample", name: "Учебная точка" };
 const sample = {
@@ -15,6 +15,23 @@ const sample = {
         { id: "b", number: 16, table: "3", total: 200, discount: 10, closedAt: "2026-11-30T10:40:00+03:00" },
       ] }] },
 };
+
+test("cold waiting sources need another read even with historical last known values", () => {
+  const waiting = {
+    ...sample,
+    snapshots: [],
+    sources: { [venue.source]: {
+      state: "waiting", lastKnown: { asOf: sample.snapshots[0].asOf, count: 1, total: 450 },
+    } },
+    closedDay: { ...sample.closedDay, snapshots: [], sources: { [venue.source]: { state: "waiting" } } },
+  };
+  assert.equal(shiftNeedsWaitingPoll(waiting), true);
+  assert.deepEqual(shiftLastKnown(waiting.sources[venue.source], false), waiting.sources[venue.source].lastKnown);
+  assert.equal(shiftTotals(waiting, [venue.source]).open, null);
+  assert.equal(shiftNeedsWaitingPoll(sample), false);
+  assert.equal(shiftNeedsWaitingPoll({ ...waiting, sources: { [venue.source]: { state: "error" } }, closedDay: null }), false);
+  assert.equal(shiftNeedsWaitingPoll({ ...waiting, sources: { [venue.source]: { state: "cash_shift_closed" } }, closedDay: null }), false);
+});
 
 test("newer complete snapshot wins duplicate order identity", () => {
   const orders = allShiftOrders(sample);

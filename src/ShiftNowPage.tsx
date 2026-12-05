@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Button, Loader, Modal, SegmentedControl, TextInput } from "@mantine/core";
 import { IconRefresh, IconSearch } from "@tabler/icons-react";
-import { api } from "./api";
+import { api, ApiError } from "./api";
 import { PageTitle } from "./pages";
 import {
   allShiftOrders, groupShiftOrders, isCashShiftClosed, searchShiftOrder, shiftLastKnown, shiftOrders, shiftSnapshot, shiftTimestamp,
-  shiftTotals, visibleShiftDiscount, type DisplayOrder, type ShiftGrouping, type ShiftMode, type ShiftPayload,
+  shiftTotals, shiftNeedsWaitingPoll, SHIFT_WAITING_POLL_MS, SHIFT_WAITING_POLL_LIMIT,
+  visibleShiftDiscount, type DisplayOrder, type ShiftGrouping, type ShiftMode, type ShiftPayload,
   type ShiftItem,
 } from "./shiftNowModel";
 import "./shiftNow.css";
@@ -98,8 +99,8 @@ function OrderDetail({ order }: { order: DisplayOrder | null }) {
     <OrderItems items={order.items} open={order.mode === "open"} />
   </div>;
 }
-function VenueCard({ payload, venue, active, onClick }: {
-  payload: ShiftPayload; venue: NonNullable<ShiftPayload["venues"]>[number]; active: boolean; onClick: () => void;
+function VenueCard({ payload, venue, active, historical, onClick }: {
+  payload: ShiftPayload; venue: NonNullable<ShiftPayload["venues"]>[number]; active: boolean; historical: boolean; onClick: () => void;
 }) {
   return <button type="button" className="shift-venue" aria-pressed={active} onClick={onClick}>
     <strong>{venue.name}</strong>
@@ -131,7 +132,7 @@ function VenueCard({ payload, venue, active, onClick }: {
             {lastKnown
               ? <time dateTime={lastKnown.asOf}>Последние данные · {shiftTimestamp(lastKnown.asOf, true)} МСК</time>
               : <>
-                {showTime && <time dateTime={snapshot?.asOf} title={`${shiftTimestamp(snapshot?.asOf)} МСК`}>{venueClock.format(timestamp)}</time>}
+                {showTime && <time dateTime={snapshot?.asOf} title={`${shiftTimestamp(snapshot?.asOf)} МСК`}>{historical ? `Последние данные · ${shiftTimestamp(snapshot?.asOf, true)} МСК` : venueClock.format(timestamp)}</time>}
                 {status ? <span>{status}</span> : !showTime && "Время неизвестно"}
               </>}
           </small>
@@ -157,13 +158,15 @@ export default function ShiftNowPage() {
     let alive = true;
     let inFlight = false;
     let rerunAfterFlight = false;
+    let waitingPolls = 0;
+    let nextPollMs = 15000;
     const controller = new AbortController();
     const payloadIntervalRef = { current: 15000 };
     const schedule = () => {
       if (timer.current) clearTimeout(timer.current);
       timer.current = null;
       if (alive && document.visibilityState === "visible")
-        timer.current = setTimeout(request, payloadIntervalRef.current);
+        timer.current = setTimeout(request, nextPollMs);
     };
     const request = async () => {
       if (inFlight || document.visibilityState === "hidden") return;
@@ -179,10 +182,21 @@ export default function ShiftNowPage() {
           setPayload(result); setError("");
           if (Number.isSafeInteger(result.intervalMs) && result.intervalMs! >= 1000)
             payloadIntervalRef.current = result.intervalMs!;
+          const waiting = shiftNeedsWaitingPoll(result);
+          if (waiting && waitingPolls < SHIFT_WAITING_POLL_LIMIT) {
+            waitingPolls++;
+            nextPollMs = SHIFT_WAITING_POLL_MS;
+          } else {
+            if (!waiting) waitingPolls = 0;
+            nextPollMs = payloadIntervalRef.current;
+          }
         }
       } catch (cause) {
         if (alive && (cause as Error).name !== "AbortError") {
-          setPayload(null);
+          if (cause instanceof ApiError && [401, 403].includes(cause.status))
+            setPayload(null);
+          waitingPolls = SHIFT_WAITING_POLL_LIMIT;
+          nextPollMs = payloadIntervalRef.current;
           setError((cause as Error).message || "Не удалось обновить смену.");
         }
       } finally {
@@ -214,12 +228,13 @@ export default function ShiftNowPage() {
   const selectedVenue = venues.some((item) => item.source === venue) ? venue : "all";
   const activeVenues = selectedVenue === "all" ? venues : venues.filter((item) => item.source === selectedVenue);
   const sources = activeVenues.map((item) => item.source);
-  const orders = useMemo(() => payload ? allShiftOrders(payload) : [], [payload]);
+  const historical = Boolean(error && payload);
+  const orders = useMemo(() => payload && !error ? allShiftOrders(payload) : [], [payload, error]);
   const visible = orders.filter((order) => sources.includes(order.source) &&
     (filter === "all" || order.mode === filter) && searchShiftOrder(order, search));
   const selected = visible.find((order) => order.key === selectedKey) ?? visible[0] ?? null;
   useEffect(() => { if (sheetOpen && !visible.some((order) => order.key === selectedKey)) setSheetOpen(false); }, [sheetOpen, selectedKey, visible]);
-  const totals = payload ? shiftTotals(payload, sources) : null;
+  const totals = payload && !historical ? shiftTotals(payload, sources) : null;
   const discount = totals ? visibleShiftDiscount(totals) : { label: "Сумма скидок", value: null };
   const open = totals?.open;
   const closed = totals?.closed;
@@ -231,11 +246,11 @@ export default function ShiftNowPage() {
     .sort((a, b) => Date.parse(b) - Date.parse(a))[0];
   return <section className="shift-now">
     <PageTitle title="Смена сейчас" subtitle="Учётный день начинается в 08:00 МСК." action={<Button size="xs" variant="light" leftSection={<IconRefresh size={15} />} loading={refreshing} onClick={() => setRevision((v) => v + 1)}>Обновить</Button>} />
-    {error && <Alert color="red" mb="md" role="alert" title="Не удалось загрузить смену">{error}</Alert>}
+    {error && <Alert color="red" mb="md" role="alert" title={historical ? "Не удалось обновить смену" : "Не удалось загрузить смену"}>{error}{historical && " Показаны последние полученные данные; текущие итоги и заказы скрыты до успешного обновления."}</Alert>}
     {loading && !payload ? <div className="loading"><Loader size="sm" /> Загружаем смену…</div> : payload && <>
-      <div className="shift-freshness" role="status">{latest ? `Данные на ${shiftTimestamp(latest)} МСК` : "Время обновления неизвестно"}{refreshing && " · Обновляем"}{payload.closedDay?.day && ` · Закрытые за ${payload.closedDay.day}`}</div>
+      <div className="shift-freshness" role="status">{latest ? `Данные на ${shiftTimestamp(latest)} МСК` : "Время обновления неизвестно"}{historical && " · Последняя полученная сводка"}{refreshing && " · Обновляем"}{payload.closedDay?.day && ` · Закрытые за ${payload.closedDay.day}`}</div>
       <div className="shift-overview">
-        <dl className="shift-summary panel" aria-label="Сводка смены">
+        {!historical && <dl className="shift-summary panel" aria-label="Сводка смены">
           <div className="shift-summary-main">
             <dt>Ожидаемая выручка</dt>
             <dd>{formatMoney(expectedRevenue)}
@@ -246,19 +261,19 @@ export default function ShiftNowPage() {
           <div><dt>Сумма открытых</dt><dd>{formatMoney(open?.total)}<small>Заказов {formatNumber(open?.count)}</small></dd></div>
           <div><dt>Всего заказов</dt><dd>{formatNumber(orderCount)}</dd></div>
           <div><dt>{discount.label}</dt><dd>{formatMoney(discount.value)}</dd></div>
-        </dl>
+        </dl>}
         <section className="shift-venues panel" aria-labelledby="shift-venues-heading">
           <div className="shift-venues-heading">
             <h2 id="shift-venues-heading">Точки</h2>
             <button type="button" className="shift-venue-all" aria-pressed={selectedVenue === "all"} onClick={() => setVenue("all")}>Все точки</button>
           </div>
           <div className="shift-venue-grid">
-            {venues.map((item) => <VenueCard key={item.source} payload={payload} venue={item} active={selectedVenue === item.source} onClick={() => setVenue(item.source)} />)}
+            {venues.map((item) => <VenueCard key={item.source} payload={payload} venue={item} active={selectedVenue === item.source} historical={historical} onClick={() => setVenue(item.source)} />)}
           </div>
         </section>
       </div>
-      {notices.length > 0 && <Alert color="yellow" mb="md">{notices.join(" ")}</Alert>}
-      <div className="shift-workspace">
+      {!historical && notices.length > 0 && <Alert color="yellow" mb="md">{notices.join(" ")}</Alert>}
+      {!historical && <div className="shift-workspace">
         <div className="shift-queue panel">
           <div className="shift-toolbar"><div className="shift-toolbar-title"><h2>Заказы</h2><span>{visible.length}</span></div>
             <TextInput aria-label="Поиск по столу или номеру заказа" placeholder="Стол или номер заказа" leftSection={<IconSearch size={15} />} value={search} onChange={(event) => setSearch(event.currentTarget.value)} />
@@ -284,8 +299,8 @@ export default function ShiftNowPage() {
           </div>
         </div>
         <aside className="shift-detail panel" aria-label="Выбранный заказ"><OrderDetail order={selected} /></aside>
-      </div>
-      <Modal opened={sheetOpen} onClose={() => setSheetOpen(false)} title="Детали заказа" size="lg" classNames={{ inner: "shift-sheet-inner", content: "shift-sheet-content" }} centered={false}><OrderDetail order={selected} /></Modal>
+      </div>}
+      {!historical && <Modal opened={sheetOpen} onClose={() => setSheetOpen(false)} title="Детали заказа" size="lg" classNames={{ inner: "shift-sheet-inner", content: "shift-sheet-content" }} centered={false}><OrderDetail order={selected} /></Modal>}
     </>}
   </section>;
 }
