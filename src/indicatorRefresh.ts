@@ -37,10 +37,41 @@ export type IndicatorSnapshot = {
   queryKey: string;
   cards: Record<string, IndicatorCard>;
 };
+const delayedMessage = "Обновление задерживается. Показаны последние данные.";
 
 // Scope is checked during render as well as updates: effects run after render.
 export function indicatorCards(snapshot: IndicatorSnapshot, queryKey: string) {
   return snapshot.queryKey === queryKey ? snapshot.cards : {};
+}
+export function indicatorSharedNotice(
+  cards: Record<string, IndicatorCard>,
+  keys: string[],
+): { text: string; sharedError?: string; error: boolean } | null {
+  const visible = keys.map((key) => cards[key]).filter(Boolean);
+  if (!visible.length) return null;
+  const ready = visible.flatMap((card) => (card.report ? [card.report] : []));
+  const firstError = visible[0].error;
+  const sharedError =
+    firstError && visible.every((card) => card.error === firstError)
+      ? firstError
+      : undefined;
+  if (ready.some((report) => report.refresh_error))
+    return {
+      text: delayedMessage,
+      sharedError: delayedMessage,
+      error: false,
+    };
+  if (sharedError)
+    return {
+      text: ready.length
+        ? `${sharedError} Показаны последние данные.`
+        : sharedError,
+      sharedError,
+      error: true,
+    };
+  if (ready.some((report) => report.stale))
+    return { text: "Данные устарели. Ожидается обновление.", error: false };
+  return null;
 }
 export function updateIndicatorCard(
   snapshot: IndicatorSnapshot,
@@ -108,9 +139,7 @@ export function startIndicatorBatchRefresh(options: {
                 },
               },
               refreshing: false,
-              error: result.refresh_error
-                ? "Обновление задерживается. Показаны последние данные."
-                : undefined,
+              error: result.refresh_error ? delayedMessage : undefined,
             });
           }
           return;

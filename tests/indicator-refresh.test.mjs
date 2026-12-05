@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   indicatorCards,
+  indicatorSharedNotice,
   updateIndicatorCard,
   startIndicatorBatchRefresh,
 } from "../src/indicatorRefresh.ts";
@@ -146,6 +147,68 @@ test("stale ready response keeps values and marks every card delayed", async () 
     assert.doesNotMatch(h.cards()[key].error, /provider_unavailable/);
   }
   h.refresh.stop();
+});
+
+test("shared notice distinguishes stale values, failed refresh and missing data", () => {
+  const keys = ["revenue", "checks"];
+  const stale = {
+    revenue: {
+      report: report(42, {
+        stale: true,
+        refresh_error: "provider_unavailable",
+      }),
+      error: "Обновление задерживается. Показаны последние данные.",
+    },
+    checks: {
+      report: report(42, {
+        stale: true,
+        refresh_error: "provider_unavailable",
+      }),
+      error: "Обновление задерживается. Показаны последние данные.",
+    },
+  };
+  assert.deepEqual(indicatorSharedNotice(stale, keys), {
+    text: "Обновление задерживается. Показаны последние данные.",
+    sharedError: stale.revenue.error,
+    error: false,
+  });
+  assert.equal(
+    indicatorSharedNotice(
+      { ...stale, checks: { ...stale.checks, error: "Только эта карточка" } },
+      keys,
+    )?.sharedError,
+    stale.revenue.error,
+  );
+  const failed = Object.fromEntries(
+    keys.map((key) => [key, { report: report(), error: "Сеть недоступна." }]),
+  );
+  assert.equal(
+    indicatorSharedNotice(failed, keys)?.text,
+    "Сеть недоступна. Показаны последние данные.",
+  );
+  const missing = Object.fromEntries(
+    keys.map((key) => [key, { error: "Сеть недоступна." }]),
+  );
+  assert.equal(indicatorSharedNotice(missing, keys)?.text, "Сеть недоступна.");
+  assert.equal(
+    indicatorSharedNotice(
+      { revenue: { report: report(42, { stale: true }) } },
+      ["revenue"],
+    )?.text,
+    "Данные устарели. Ожидается обновление.",
+  );
+  assert.equal(
+    indicatorSharedNotice({ revenue: { report: report() } }, ["revenue"]),
+    null,
+  );
+  assert.equal(indicatorSharedNotice(stale, []), null);
+  assert.equal(
+    indicatorSharedNotice(
+      indicatorCards({ queryKey: "old", cards: stale }, "new"),
+      keys,
+    ),
+    null,
+  );
 });
 
 test("all cards hidden makes no query, including retries and interval ticks", (t) => {
