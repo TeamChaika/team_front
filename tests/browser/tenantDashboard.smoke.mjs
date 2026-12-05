@@ -57,6 +57,7 @@ const sections = [
 ];
 const unexpected = [];
 const pageErrors = [];
+let indicatorQueries = 0;
 let fullReady = true;
 let available = true;
 let setupAvailable = false;
@@ -187,6 +188,40 @@ try {
         return json({ available: false, linked: false });
       case "/api/sales/daily":
         return json(salesResponse(url.searchParams));
+      case "/api/indicators/filters":
+        return json({ filters: [], options: {}, sync: {} });
+      case "/api/indicators/query": {
+        assert.equal(request.method(), "POST");
+        assert.equal(request.headers()["x-csrf-token"], "synthetic-csrf");
+        const body = request.postDataJSON();
+        assert.equal(body.start, "2026-10-09");
+        assert.equal(body.end, "2026-10-09");
+        indicatorQueries++;
+        if (indicatorQueries === 1)
+          return json({ status: "loading", retry_after: 1 });
+        const current = {
+          start: body.start,
+          end: body.end,
+          date: body.end,
+          partial: true,
+          available: true,
+          observed_at: "2026-10-09T12:00:00Z",
+          totals: { quantity: 42, checks: 7, guests: 8, revenue: 1234 },
+        };
+        return json({
+          status: "ready",
+          source: "iiko_api",
+          observed_at: "2026-10-09T12:00:00Z",
+          current,
+          previous: {
+            ...current,
+            start: body.previous_start,
+            end: body.previous_end,
+            date: body.previous_end,
+            totals: { quantity: 30, checks: 6, guests: 7, revenue: 1000 },
+          },
+        });
+      }
       case "/api/management/accounts":
         return json({
           users: [],
@@ -224,7 +259,9 @@ try {
   const page = await context.newPage();
   page.on("pageerror", (error) => pageErrors.push(error.message));
   const initialMeta = page
-    .waitForResponse((response) => new URL(response.url()).pathname === "/api/me")
+    .waitForResponse(
+      (response) => new URL(response.url()).pathname === "/api/me",
+    )
     .then((response) => response.json());
   await page.goto("https://client.example.test/profile");
   await page.getByRole("link", { name: "Управление", exact: true }).waitFor();
@@ -252,6 +289,31 @@ try {
     path: path.join(artifacts, "tenant-desktop.png"),
     fullPage: true,
   });
+  await page.goto("https://client.example.test/indicators");
+  await page.locator('[data-metric="quantity"] .indicator-current').waitFor();
+  assert.equal(
+    await page
+      .locator('[data-metric="quantity"] .indicator-current')
+      .innerText(),
+    "42",
+  );
+  assert.equal(
+    await page.locator('[data-metric="checks"] .indicator-current').innerText(),
+    "7",
+  );
+  assert.equal(
+    indicatorQueries,
+    2,
+    "one initial query and one loading poll for all cards",
+  );
+  const manualIndicatorResponse = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/indicators/query" &&
+      response.status() === 200,
+  );
+  await page.getByRole("button", { name: "Обновить показатели" }).click();
+  await manualIndicatorResponse;
+  assert.equal(indicatorQueries, 3, "manual refresh adds one aggregate query");
   await verifySalesScopes(page);
   await verifyOverviewScope(context);
   await verifyPurchasePrices(context, await initialMeta);
@@ -327,7 +389,12 @@ try {
   });
   await page.goto("https://client.example.test/sales");
   await page.getByRole("heading", { name: "Продажи", exact: true }).waitFor();
-  assert.equal(await page.getByRole("button", { name: "ИИ-ассистент", exact: true }).count(), 0);
+  assert.equal(
+    await page
+      .getByRole("button", { name: "ИИ-ассистент", exact: true })
+      .count(),
+    0,
+  );
   // A newer authenticated workspace upgrades a stale public setup snapshot.
   setupAvailable = true;
   contextWorkingOverride = false;
