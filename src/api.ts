@@ -205,8 +205,8 @@ async function request(
   }
   return r;
 }
-export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await request(path, init);
+export async function api<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
+  const response = await request(path, init, retry);
   const result =
     response.status === 204 ? (undefined as T) : await response.json();
   if (
