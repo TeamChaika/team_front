@@ -1071,6 +1071,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                               <ExpenseCatalog standalone />
                             ) : (
                             <ManagementPage
+                              primary={!tenant && meta.user.role === "owner"}
                               expenseCatalogEnabled={canManageCatalog}
                               documentsEnabled={meta.documents_enabled}
                               purchaseDigestEnabled={
