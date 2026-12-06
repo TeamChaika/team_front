@@ -1,5 +1,5 @@
 import { VenueArchive } from "./VenueArchive";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   Alert,
@@ -19,8 +19,14 @@ import {
   Text,
   TextInput,
 } from "@mantine/core";
-import { IconBuildingStore, IconPlus, IconUsers } from "@tabler/icons-react";
-import { api } from "./api";
+import { IconBuildingStore, IconKey, IconPlus, IconUsers } from "@tabler/icons-react";
+import { api, ApiError } from "./api";
+import {
+  canResetAccountPassword,
+  canRetryAccountPasswordReset,
+  resetPasswordErrorMessage,
+  resetPasswordResult,
+} from "./accountPasswordReset";
 import { OperationSettings } from "./OperationSettings";
 import { PurchaseDigestSettings } from "./PurchaseDigestSettings";
 import { DocumentAccess } from "./DocumentAccess";
@@ -34,7 +40,9 @@ type Account = {
   email: string;
   display_name: string;
   active: boolean;
+  role?: string;
   is_portal_admin?: boolean;
+  can_reset_password?: boolean;
   sections: string[];
   all_departments: boolean;
   department_ids: string[];
@@ -400,6 +408,186 @@ function AccountEditor({
   );
 }
 
+function ResetAccountPassword({
+  account,
+  close,
+}: {
+  account: Account;
+  close: () => void;
+}) {
+  const [ownerPassword, setOwnerPassword] = useState("");
+  const [temporaryPassword, setTemporaryPassword] = useState<string | null>(
+    null,
+  );
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [attempted, setAttempted] = useState(false);
+  const [copyError, setCopyError] = useState("");
+  const [copied, setCopied] = useState(false);
+  const inFlight = useRef(false);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (
+      inFlight.current ||
+      attempted ||
+      !ownerPassword ||
+      !canResetAccountPassword(account, true)
+    )
+      return;
+    inFlight.current = true;
+    setAttempted(true);
+    setBusy(true);
+    setError("");
+    try {
+      const result = await api<unknown>(
+        `/management/accounts/${encodeURIComponent(account.id)}/reset-password`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            revision: account.revision,
+            owner_password: ownerPassword,
+          }),
+        },
+        false,
+      );
+      const issued = resetPasswordResult(account, result);
+      if (!issued) throw new Error("unexpected_reset_result");
+      setTemporaryPassword(issued);
+    } catch (reason) {
+      const status = reason instanceof ApiError ? reason.status : undefined;
+      if (canRetryAccountPasswordReset(status)) setAttempted(false);
+      setError(resetPasswordErrorMessage(status));
+    } finally {
+      setOwnerPassword("");
+      setBusy(false);
+      inFlight.current = false;
+    }
+  }
+
+  return (
+    <Modal
+      opened
+      onClose={() => {
+        if (!busy) close();
+      }}
+      closeOnClickOutside={!busy}
+      closeOnEscape={!busy}
+      title="Сбросить пароль сотрудника"
+      size="md"
+    >
+      <Stack gap="md">
+        <Text size="sm" style={{ overflowWrap: "anywhere" }}>
+          Сотрудник <strong>{account.display_name}</strong>
+          <br />
+          Логин останется прежним <strong>{account.email}</strong>
+        </Text>
+        {!temporaryPassword && !attempted && (
+          <form onSubmit={submit}>
+            <Stack gap="md">
+              <Text size="sm">
+                Новый временный пароль заменит прежний. Он действует 24 часа.
+                Сотруднику потребуется сменить его при первом входе.
+              </Text>
+              <PasswordInput
+                label="Ваш текущий пароль Dashboard"
+                description="Подтвердите действие собственным паролем владельца."
+                value={ownerPassword}
+                onChange={(event) =>
+                  setOwnerPassword(event.currentTarget.value)
+                }
+                autoComplete="current-password"
+                required
+                autoFocus
+              />
+              <Group justify="flex-end">
+                <Button
+                  type="button"
+                  variant="default"
+                  onClick={close}
+                  disabled={busy}
+                >
+                  Отмена
+                </Button>
+                <Button
+                  type="submit"
+                  color="red"
+                  loading={busy}
+                  disabled={busy || !ownerPassword}
+                >
+                  Подтвердить сброс
+                </Button>
+              </Group>
+            </Stack>
+          </form>
+        )}
+        {busy && (
+          <Text size="sm" role="status">
+            Сбрасываем пароль…
+          </Text>
+        )}
+        {error && (
+          <Alert color="red" role="alert">
+            {error}
+          </Alert>
+        )}
+        {temporaryPassword && (
+          <Stack gap="sm">
+            <Alert color="green" role="status">
+              Пароль сотрудника сброшен.
+            </Alert>
+            <TextInput
+              label="Новый временный пароль"
+              value={temporaryPassword}
+              readOnly
+              autoComplete="off"
+            />
+            <Text size="sm">
+              Пароль действует 24 часа. При входе сотрудник должен задать свой
+              пароль. Передайте временный пароль лично. Он показан только
+              сейчас, а закрытие окна удалит его из Dashboard.
+            </Text>
+            {copyError && (
+              <Alert color="red" role="alert">
+                {copyError}
+              </Alert>
+            )}
+            {copied && <Text size="sm" role="status">Пароль скопирован.</Text>}
+            <Group justify="flex-end">
+              <Button
+                type="button"
+                variant="light"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(temporaryPassword);
+                    setCopyError("");
+                    setCopied(true);
+                  } catch {
+                    setCopied(false);
+                    setCopyError(
+                      "Не удалось скопировать пароль. Выделите его вручную.",
+                    );
+                  }
+                }}
+              >
+                Скопировать пароль
+              </Button>
+              <Button type="button" onClick={close}>
+                Закрыть
+              </Button>
+            </Group>
+          </Stack>
+        )}
+        {attempted && !busy && !temporaryPassword && (
+          <Button type="button" variant="default" onClick={close}>
+            Закрыть
+          </Button>
+        )}
+      </Stack>
+    </Modal>
+  );
+}
+
 function VenueEditor({
   venue,
   close,
@@ -624,6 +812,7 @@ function TerminalEditor({
 
 export function ManagementPage({
   onChange,
+  primary = false,
   documentsEnabled,
   purchaseDigestEnabled = false,
   expenseCatalogEnabled = false,
@@ -632,6 +821,7 @@ export function ManagementPage({
   integrationsOnly = false,
 }: {
   onChange: () => void;
+  primary?: boolean;
   documentsEnabled?: boolean;
   purchaseDigestEnabled?: boolean;
   expenseCatalogEnabled?: boolean;
@@ -653,6 +843,7 @@ export function ManagementPage({
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [account, setAccount] = useState<Account | null>(null),
+    [resetAccount, setResetAccount] = useState<Account | null>(null),
     [venue, setVenue] = useState<Venue | null>(null),
     [terminal, setTerminal] = useState<Terminal | null>(null),
     [query, setQuery] = useState(""),
@@ -855,10 +1046,10 @@ export function ManagementPage({
                 )
                 .map((u) => (
                   <div key={u.id} className="management-card">
-                    <Group justify="space-between" align="flex-start">
-                      <div>
-                        <Text fw={600}>{u.display_name}</Text>
-                        <Text size="sm" c="dimmed">
+                    <Group justify="space-between" align="flex-start" wrap="wrap">
+                      <div style={{ minWidth: 0, flex: "1 1 220px" }}>
+                        <Text fw={600} style={{ overflowWrap: "anywhere" }}>{u.display_name}</Text>
+                        <Text size="sm" c="dimmed" style={{ overflowWrap: "anywhere" }}>
                           {u.email}
                         </Text>
                         <Group gap="xs" mt="xs">
@@ -868,12 +1059,25 @@ export function ManagementPage({
                           {u.is_portal_admin && (
                             <Badge color="violet">Администратор</Badge>
                           )}
-                          <Text size="sm">Разделов: {u.sections.length}</Text>
+                          <Text size="sm">Разделов {u.sections.length}</Text>
                         </Group>
                       </div>
-                      <Button variant="light" onClick={() => setAccount(u)}>
-                        Изменить права
-                      </Button>
+                      <Group gap="xs" wrap="wrap">
+                        <Button variant="light" onClick={() => setAccount(u)}>
+                          Изменить права
+                        </Button>
+                        {canResetAccountPassword(u, primary) && (
+                          <Button
+                            size="compact-sm"
+                            variant="outline"
+                            color="gray"
+                            leftSection={<IconKey size={16} />}
+                            onClick={() => setResetAccount(u)}
+                          >
+                            Сбросить пароль
+                          </Button>
+                        )}
+                      </Group>
                     </Group>
                   </div>
                 ))}
@@ -1005,6 +1209,16 @@ export function ManagementPage({
           directory={directory}
           close={() => setAccount(null)}
           saved={saved}
+        />
+      )}
+      {resetAccount && (
+        <ResetAccountPassword
+          key={resetAccount.id}
+          account={resetAccount}
+          close={() => {
+            setResetAccount(null);
+            load().catch((reason) => setError((reason as Error).message));
+          }}
         />
       )}
       {venue && (
