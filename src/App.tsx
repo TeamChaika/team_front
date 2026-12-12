@@ -1077,6 +1077,9 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                               purchaseDigestEnabled={
                                 !tenant && meta.can_manage === true && meta.purchase_digest_enabled === true
                               }
+                              lowMarkupReportsEnabled={
+                                !tenant && meta.can_manage === true && meta.low_markup_reports_enabled === true
+                              }
                               integrationsEnabled={canManageIntegrations}
                               integrationsOnly={
                                 canManageIntegrations &&
