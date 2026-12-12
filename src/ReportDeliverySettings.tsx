@@ -13,8 +13,21 @@ import {
   TextInput,
 } from "@mantine/core";
 import { api, ApiError, dateText } from "./api";
+import type { VenueArchive } from "./venueArchiveModel";
 
-const endpoint = "/management/purchase-digest";
+const reports = {
+  "purchase-digest": {
+    method: "PUT",
+    title: "Отклонения закупочных цен",
+    detail: "отдельный Excel для каждого заведения",
+  },
+  "low-markup-reports": {
+    method: "POST",
+    title: "Блюда с наценкой ниже 150%",
+    detail: "Excel по продажам за предыдущий день",
+  },
+} as const;
+type ReportKind = keyof typeof reports;
 
 type Delivery = {
   business_date: string;
@@ -55,12 +68,16 @@ const deliveryErrors: Record<string, string> = {
 };
 
 function DestinationEditor({
+  report,
+  canUsePurchaseChat,
   venue,
   settings,
   onClose,
   onSave,
   onConflict,
 }: {
+  report: ReportKind;
+  canUsePurchaseChat: boolean;
   venue: Destination;
   settings: Settings;
   onClose: () => void;
@@ -72,6 +89,28 @@ function DestinationEditor({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [conflict, setConflict] = useState(false);
+  const [purchaseChat, setPurchaseChat] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
+  useEffect(() => {
+    if (!canUsePurchaseChat) return;
+    const controller = new AbortController();
+    api<Settings>("/management/purchase-digest", { signal: controller.signal })
+      .then(({ departments }) => {
+        const source = departments.find((d) => d.id === venue.id);
+        if (!controller.signal.aborted && source?.chat_id) {
+          setPurchaseChat({
+            id: source.chat_id,
+            title: source.chat_title || source.chat_id,
+          });
+        }
+      })
+      .catch(() => {
+        // The chat ID field remains usable if the optional suggestion is unavailable.
+      });
+    return () => controller.abort();
+  }, [canUsePurchaseChat, venue.id]);
   const input = chat.trim();
   const link =
     /^(?:https:\/\/)?t\.me\/c\/([1-9]\d{0,15})\/[1-9]\d*(?:\/[1-9]\d*)?\/?(?:[?#][^\s]*)?$/i.exec(
@@ -89,8 +128,8 @@ function DestinationEditor({
     setBusy(true);
     setError("");
     try {
-      const result = await api<Settings>(`${endpoint}/${venue.id}`, {
-        method: "PUT",
+      const result = await api<Settings>(`/management/${report}/${venue.id}`, {
+        method: reports[report].method,
         body: JSON.stringify({
           revision: venue.revision,
           chat_id: chatId,
@@ -114,7 +153,11 @@ function DestinationEditor({
     <Modal
       opened
       onClose={() => !busy && onClose()}
-      title={venue.name}
+      title={
+        report === "low-markup-reports"
+          ? `Отчёты по наценкам · ${venue.name}`
+          : venue.name
+      }
       centered
     >
       <form
@@ -141,6 +184,19 @@ function DestinationEditor({
             }
             onChange={(event) => setChat(event.currentTarget.value)}
           />
+          {canUsePurchaseChat && purchaseChat && (
+            <Button
+              type="button"
+              variant="light"
+              size="xs"
+              w="fit-content"
+              maw="100%"
+              disabled={busy || conflict || chatId === purchaseChat.id}
+              onClick={() => setChat(purchaseChat.id)}
+            >
+              Использовать чат закупок «{purchaseChat.title}»
+            </Button>
+          )}
           <Switch
             label={`Отправлять Excel в ${settings.send_time} МСК`}
             checked={enabled}
@@ -176,8 +232,15 @@ function DestinationEditor({
   );
 }
 
-export function PurchaseDigestSettings() {
+export function ReportDeliverySettings({
+  report,
+  purchaseDigestEnabled = false,
+}: {
+  report: ReportKind;
+  purchaseDigestEnabled?: boolean;
+}) {
   const [settings, setSettings] = useState<Settings | null>(null);
+  const [archivedIds, setArchivedIds] = useState(() => new Set<string>());
   const [editor, setEditor] = useState<Destination | null>(null);
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -186,9 +249,17 @@ export function PurchaseDigestSettings() {
     const controller = new AbortController();
     setLoading(true);
     setError("");
-    api<Settings>(endpoint, { signal: controller.signal })
-      .then((data) => {
-        if (!controller.signal.aborted) setSettings(data);
+    const options = { signal: controller.signal };
+    Promise.all([
+      api<Settings>(`/management/${report}`, options),
+      report === "low-markup-reports"
+        ? api<VenueArchive>("/management/venue-archives", options)
+        : null,
+    ])
+      .then(([data, archive]) => {
+        if (controller.signal.aborted) return;
+        setSettings(data);
+        setArchivedIds(new Set(archive?.archived_department_ids));
       })
       .catch((reason: Error) => {
         if (!controller.signal.aborted) setError(reason.message);
@@ -197,8 +268,9 @@ export function PurchaseDigestSettings() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [refresh]);
+  }, [refresh, report]);
   const venues = settings?.departments
+    .map((v) => (archivedIds.has(v.id) ? { ...v, archived: true } : v))
     .filter((v) => !v.archived || v.enabled)
     .sort(
       (a, b) =>
@@ -210,12 +282,11 @@ export function PurchaseDigestSettings() {
       <Group justify="space-between" align="flex-start">
         <div>
           <Text component="h2" size="lg" fw={600} m={0}>
-            Отклонения закупочных цен
+            {reports[report].title}
           </Text>
           {settings && (
             <Text size="sm" c="dimmed">
-              Каждый день в {settings.send_time} МСК · отдельный Excel для
-              каждого заведения
+              Каждый день в {settings.send_time} МСК · {reports[report].detail}
             </Text>
           )}
         </div>
@@ -255,7 +326,10 @@ export function PurchaseDigestSettings() {
               {venues.map((v) => {
                 const inactive = !v.sync_enabled || v.archived;
                 const paused =
-                  v.enabled && (inactive || !settings.bot_configured);
+                  v.enabled &&
+                  (!settings.bot_configured ||
+                    !v.sync_enabled ||
+                    (report === "purchase-digest" && v.archived));
                 return (
                   <Table.Tr key={v.id}>
                     <Table.Td>
@@ -330,6 +404,10 @@ export function PurchaseDigestSettings() {
       {editor && settings && (
         <DestinationEditor
           key={editor.id}
+          report={report}
+          canUsePurchaseChat={
+            report === "low-markup-reports" && purchaseDigestEnabled
+          }
           venue={editor}
           settings={settings}
           onClose={() => setEditor(null)}

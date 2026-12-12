@@ -271,6 +271,7 @@ export type Meta = {
   kitchen_heatmap_enabled?: boolean;
   shift_now_enabled?: boolean;
   purchase_digest_enabled?: boolean;
+  low_markup_reports_enabled?: boolean;
   documents_enabled?: boolean;
   sections?: string[];
   can_manage?: boolean;

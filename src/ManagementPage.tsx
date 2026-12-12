@@ -28,7 +28,7 @@ import {
   resetPasswordResult,
 } from "./accountPasswordReset";
 import { OperationSettings } from "./OperationSettings";
-import { PurchaseDigestSettings } from "./PurchaseDigestSettings";
+import { ReportDeliverySettings } from "./ReportDeliverySettings";
 import { DocumentAccess } from "./DocumentAccess";
 import { CompanyIntegrations } from "./CompanyIntegrations";
 import { CommercialInvoiceAccess } from "./CommercialInvoiceAccess";
@@ -815,6 +815,7 @@ export function ManagementPage({
   primary = false,
   documentsEnabled,
   purchaseDigestEnabled = false,
+  lowMarkupReportsEnabled = false,
   expenseCatalogEnabled = false,
   setupOnly = false,
   integrationsEnabled = false,
@@ -824,6 +825,7 @@ export function ManagementPage({
   primary?: boolean;
   documentsEnabled?: boolean;
   purchaseDigestEnabled?: boolean;
+  lowMarkupReportsEnabled?: boolean;
   expenseCatalogEnabled?: boolean;
   setupOnly?: boolean;
   integrationsEnabled?: boolean;
@@ -835,6 +837,7 @@ export function ManagementPage({
   const linkedTab =
     !setupOnly &&
     ((purchaseDigestEnabled && requestedTab === "purchase-digest") ||
+      (lowMarkupReportsEnabled && requestedTab === "low-markup-reports") ||
       (expenseCatalogEnabled && requestedTab === "expense-catalogs"))
       ? requestedTab
       : null;
@@ -943,7 +946,9 @@ export function ManagementPage({
           onChange={(tab) => {
             if (!tab) return;
             const link =
-              tab === "purchase-digest" || tab === "expense-catalogs" ? tab : null;
+              tab === "purchase-digest" || tab === "low-markup-reports" || tab === "expense-catalogs"
+                ? tab
+                : null;
             setActiveTab(link ? null : tab);
             if (link !== linkedTab) {
               setSearchParams((current) => {
@@ -985,6 +990,9 @@ export function ManagementPage({
             {purchaseDigestEnabled && !setupOnly && (
               <Tabs.Tab value="purchase-digest">Рассылка закупок</Tabs.Tab>
             )}
+            {lowMarkupReportsEnabled && !setupOnly && (
+              <Tabs.Tab value="low-markup-reports">Отчёты по наценкам</Tabs.Tab>
+            )}
             {expenseCatalogEnabled && !setupOnly && (
               <Tabs.Tab value="expense-catalogs">Справочники расходов</Tabs.Tab>
             )}
@@ -996,7 +1004,12 @@ export function ManagementPage({
           )}
           {purchaseDigestEnabled && !setupOnly && (
             <Tabs.Panel value="purchase-digest" pt="lg">
-              <PurchaseDigestSettings />
+              <ReportDeliverySettings report="purchase-digest" />
+            </Tabs.Panel>
+          )}
+          {lowMarkupReportsEnabled && !setupOnly && (
+            <Tabs.Panel value="low-markup-reports" pt="lg">
+              <ReportDeliverySettings report="low-markup-reports" purchaseDigestEnabled={purchaseDigestEnabled} />
             </Tabs.Panel>
           )}
           {!setupOnly && (
