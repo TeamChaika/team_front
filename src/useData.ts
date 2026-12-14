@@ -19,7 +19,10 @@ export function useData<T>(
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     const preserve =
       keepPreviousOnReload && path !== null && fetchedPath.current === path;
-    if (!preserve) setData(null);
+    if (!preserve) {
+      fetchedPath.current = null;
+      setData(null);
+    }
     setError("");
     setLoading(Boolean(path) && !preserve);
     setRefreshing(Boolean(path));
@@ -41,7 +44,8 @@ export function useData<T>(
             setData(null);
           }
           setError(e.message);
-          const delay = retryPreparing ? preparedRetryDelay(e, retries) : null;
+          const delay =
+            retryPreparing && !preserve ? preparedRetryDelay(e, retries) : null;
           if (delay !== null)
             retryTimer = setTimeout(() => fetchData(retries + 1), delay);
         })
