@@ -101,7 +101,9 @@ const stubs = {
   "./PurchaseImpact": "export const PurchaseImpact=()=>null;",
   "./PurchaseModal": "export const PurchaseModal=()=>null;",
   "./api":
-    'export { reportTimeText } from "./src/api.ts";export const dateText=v=>v;export const number=v=>v;export const csv=()=>{};',
+    'export { reportTimeText, dateText } from "./src/api.ts";export const number=v=>v;export const csv=()=>{};',
+  "price-react":
+    'export * from "react";export const useEffect=effect=>globalThis.purchaseTestEffect?.(effect);',
   "react-router-dom":
     'import React from "react";export const Link=({children,to,state})=>React.createElement("a",{href:to,"data-return-query":state?.purchasePricesSearch},children);export const useSearchParams=()=>[new URLSearchParams(globalThis.purchaseTestSearch),()=>{}];',
   "@mantine/core":
@@ -138,6 +140,11 @@ const bundled = await build({
     {
       name: "report-test-stubs",
       setup(builder) {
+        builder.onResolve({ filter: /^react$/ }, (args) =>
+          args.importer.endsWith("PurchasePrices.tsx")
+            ? { path: "price-react", namespace: "stub" }
+            : undefined,
+        );
         builder.onResolve({ filter: /.*/ }, (args) =>
           Object.hasOwn(stubs, args.path)
             ? { path: args.path, namespace: "stub" }
@@ -226,6 +233,95 @@ test("changing server filters shows loading until the matching report arrives an
   } finally {
     delete globalThis.purchaseTestSearch;
     delete globalThis.purchaseTestLoadState;
+  }
+});
+
+test("last ready receipts keep the filtered page visible until fresh prices arrive", () => {
+  const rows = Array.from({ length: 51 }, (_, i) => ({
+    ...row, product: `Позиция ${i}`, product_id: String(i),
+  }));
+  try {
+    globalThis.purchaseTestSearch = "direction=rise&page=2";
+    const fresh = renderReport("selected", undefined, rows);
+    assert.doesNotMatch(fresh, /Цены на /);
+    globalThis.purchaseTestReport.receipts_prepared_at = "2026-12-13T23:10:33Z";
+    globalThis.purchaseTestLoadState = { refreshing: true };
+    const saved = render();
+    assert.match(saved, /Цены на 14\.12\.2026, 02:10/);
+    assert.match(saved, /51–51 из 51/);
+    assert.match(saved, /Позиция 50</);
+    assert.match(saved, /data-return-query="direction=rise&amp;page=2"/);
+    assert.doesNotMatch(saved, /Загружаем данные/);
+    delete globalThis.purchaseTestReport.receipts_prepared_at;
+    globalThis.purchaseTestLoadState.refreshing = false;
+    const updated = render();
+    assert.doesNotMatch(updated, /Цены на /);
+    assert.match(updated, /51–51 из 51/);
+    globalThis.purchaseTestSearch = "kind=linked";
+    globalThis.purchaseTestReport.kind = "linked";
+    globalThis.purchaseTestReport.receipts_prepared_at = "2026-12-13T23:10:33Z";
+    assert.doesNotMatch(render(), /Цены на /);
+  } finally {
+    delete globalThis.purchaseTestSearch;
+    delete globalThis.purchaseTestLoadState;
+  }
+});
+
+test("only visible stale receipts retry and stop on refresh, error, fresh data or cleanup", (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setInterval"], now: Date.parse("2026-12-14T12:00Z") });
+  const visibility = Object.assign(new EventTarget(), { hidden: true });
+  const previous = { document: globalThis.document, window: globalThis.window };
+  let stop;
+  let calls = 0;
+  try {
+    globalThis.document = visibility;
+    globalThis.window = globalThis;
+    renderReport("selected");
+    globalThis.purchaseTestReport.receipts_prepared_at = "2026-12-14T11:35:00Z";
+    globalThis.purchaseTestLoadState = { reload: () => calls++ };
+    globalThis.purchaseTestEffect = (effect) => {
+      stop?.();
+      stop = effect();
+    };
+    render();
+    t.mock.timers.tick(60_000);
+    assert.equal(calls, 0);
+    visibility.hidden = false;
+    visibility.dispatchEvent(new Event("visibilitychange"));
+    visibility.dispatchEvent(new Event("visibilitychange"));
+    t.mock.timers.tick(29_999);
+    assert.equal(calls, 1);
+    t.mock.timers.tick(1);
+    assert.equal(calls, 2);
+    globalThis.purchaseTestLoadState.refreshing = true;
+    render();
+    t.mock.timers.tick(120_000);
+    globalThis.purchaseTestLoadState.refreshing = false;
+    globalThis.purchaseTestLoadState.error = "Ошибка";
+    render();
+    t.mock.timers.tick(120_000);
+    assert.equal(calls, 2);
+    globalThis.purchaseTestLoadState.error = "";
+    delete globalThis.purchaseTestReport.receipts_prepared_at;
+    render();
+    t.mock.timers.tick(120_000);
+    assert.equal(calls, 2);
+    globalThis.purchaseTestReport.receipts_prepared_at = "2026-12-14T11:35:00Z";
+    render();
+    stop?.();
+    t.mock.timers.tick(120_000);
+    visibility.dispatchEvent(new Event("visibilitychange"));
+    assert.equal(calls, 2);
+    renderReport("all", { status: "pending" });
+    t.mock.timers.tick(119_999);
+    assert.equal(calls, 2);
+    t.mock.timers.tick(1);
+    assert.equal(calls, 3);
+  } finally {
+    stop?.();
+    Object.assign(globalThis, previous);
+    delete globalThis.purchaseTestLoadState;
+    delete globalThis.purchaseTestEffect;
   }
 });
 
@@ -333,7 +429,7 @@ test("live data keeps the current snapshot's metadata and omits missing fields",
     observed_at: "2026-11-24",
     cache_seconds: 300,
   });
-  assert.match(html, /2026-11-24/);
+  assert.match(html, /24\.11\.2026/);
   assert.match(html, /Кеш — 5 мин/);
   assert.match(html, /последний полученный срез/);
   const partial = liveNotice({ source: "iiko_api", stale: false });
@@ -399,8 +495,8 @@ test("paused sync can open the most recent available earlier date without changi
     setPeriod: (...dates) => periods.push(dates),
   };
   try {
-    const label = "Открыть 2026-11-22";
-    assert.match(liveNotice(paused), /Открыть 2026-11-22/);
+    const label = "Открыть 22.11.2026";
+    assert.match(liveNotice(paused), /Открыть 22\.11\.2026/);
     globalThis.purchaseTestButtons.get(label)();
     assert.deepEqual(periods, [["2026-11-22", "2026-11-22"]]);
     assert.doesNotMatch(
