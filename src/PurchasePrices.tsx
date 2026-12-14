@@ -84,6 +84,7 @@ export type PriceChange = {
 };
 type Report = {
   kind: string;
+  receipts_prepared_at?: string;
   exclude_household: boolean;
   rows: PriceChange[];
   history_size: number;
@@ -141,7 +142,11 @@ export function PurchasePrices() {
   const impactAllowed = canReadPurchaseImpact(w.meta.warehouse_scope?.mode);
   return (
     <PriceWorkspace
-      key={params.toString() + "/" + impactAllowed}
+      key={JSON.stringify([
+        params.toString(),
+        impactAllowed,
+        w.meta.warehouse_scope?.warehouse_ids,
+      ])}
       scope={params.toString()}
       impactAllowed={impactAllowed}
     />
@@ -187,13 +192,18 @@ function PriceWorkspace({
     value.exclude_household === excludeHousehold &&
     value.recent_only === recentOnly;
   const report = matchesFilters(state.data) ? state.data : null;
+  const receiptsPreparedAt =
+    report?.kind === "receipts" ? report.receipts_prepared_at : undefined;
   useEffect(() => {
-    if (!report || state.refreshing) return;
+    if (!report || state.refreshing || (receiptsPreparedAt && state.error))
+      return;
+    const interval = receiptsPreparedAt ? 30_000 : 120_000;
     const dayLoaded = todayReservation();
     let lastCheck = Date.now();
     const check = () => {
-      if (document.hidden || Date.now() - lastCheck < 120_000) return;
+      if (document.hidden || Date.now() - lastCheck < interval) return;
       if (
+        receiptsPreparedAt ||
         state.error ||
         todayReservation() !== dayLoaded ||
         (impactAllowed && waitingForPurchaseImpact(report.impact_period))
@@ -202,13 +212,20 @@ function PriceWorkspace({
         state.reload();
       }
     };
-    const timer = window.setInterval(check, 120_000);
+    const timer = window.setInterval(check, interval);
     document.addEventListener("visibilitychange", check);
     return () => {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", check);
     };
-  }, [impactAllowed, report, state.error, state.reload, state.refreshing]);
+  }, [
+    impactAllowed,
+    receiptsPreparedAt,
+    report,
+    state.error,
+    state.reload,
+    state.refreshing,
+  ]);
   const impactNotice = purchaseImpactNotice(
     impactAllowed,
     report?.impact_period,
@@ -552,6 +569,9 @@ function PriceWorkspace({
               <div className="panel-heading">
                 <div>
                   <h2>Закупочные цены · {rows.length}</h2>
+                  {receiptsPreparedAt && (
+                    <p role="status">Цены на {dateText(receiptsPreparedAt)}</p>
+                  )}
                   <p>
                     Последнее поступление каждого товара по доступной сети и
                     отклонение от средней предыдущих поступлений.
