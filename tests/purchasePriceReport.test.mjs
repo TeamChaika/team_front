@@ -8,6 +8,7 @@ import {
   purchaseImpactNotice,
   purchasePriceReportPath,
   updatePurchasePriceFilters,
+  waitingForMorningStock,
   waitingForPurchaseImpact,
 } from "../src/purchasePriceReport.ts";
 import { csvPrice, price, signed } from "../src/purchasePriceFormat.ts";
@@ -21,6 +22,18 @@ test("sub-kopeck changes remain visible and exports preserve the API decimal", (
   assert.equal(signed(null), "—");
   assert.equal(csvPrice("-0.00036671835358127976148638283073564"), "-0,00036671835358127976148638283073564");
   assert.equal(csvPrice(null), null);
+});
+
+test("morning stock retries only a missing report near 09:00 MSK", () => {
+  const row = { morning_at: "2026-11-24T09:00:00", morning_reason: "missing" };
+  const at = Date.parse("2026-11-24T06:00:00Z");
+  assert.equal(waitingForMorningStock([row], at - 1), false);
+  assert.equal(waitingForMorningStock([row], at), true);
+  assert.equal(waitingForMorningStock([row], at + 120_000), true);
+  assert.equal(waitingForMorningStock([row], at + 600_000), false);
+  assert.equal(waitingForMorningStock([], at), false);
+  assert.equal(waitingForMorningStock([{ ...row, morning_reason: "restricted" }], at), false);
+  assert.equal(waitingForMorningStock([row, { ...row, morning_reason: null }], at), false);
 });
 
 test("only a complete prepared window ending on the target day stops refreshes", () => {

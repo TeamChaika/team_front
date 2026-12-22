@@ -191,6 +191,7 @@ export async function verifyWarehousePrices(context, meta, artifacts) {
   const today = "2026-10-09", past = "2026-10-04", earlierDate = "2026-10-02";
   const product = "Тестовая крупа", store = "Склад горячего цеха";
   let enabled = true;
+  let awaitingStock = false;
   const warehouse = {
     ...rows[0], store, store_id: "store1", supplier: "Учебная ферма", product,
     document_number: past, document_id: "invoice-" + past,
@@ -225,7 +226,9 @@ export async function verifyWarehousePrices(context, meta, artifacts) {
       assert.equal(params.get("kind"),"warehouse");
       assert.equal(params.has("include_impact"),false);
       return route.fulfill({ json: {
-        kind:"warehouse", rows:[warehouse], recent_only:true, recent_since:cutoff, exclude_household:true,
+        kind:"warehouse", rows:[awaitingStock
+          ? { ...warehouse, morning_amount: null, morning_reason: "missing" }
+          : warehouse], recent_only:true, recent_since:cutoff, exclude_household:true,
         history_size:6, stats:{ observations:1 }, comparison_method:"warehouse_previous",
       }});
     });
@@ -267,6 +270,16 @@ export async function verifyWarehousePrices(context, meta, artifacts) {
       await dialog.getByRole("button",{name:"Закрыть сравнение накладных"}).click();
       await dialog.waitFor({state:"hidden"});
     }
+    // The report opened as the 09:00 snapshot was still being read. A real
+    // zero becomes visible without a manual reload, even on an already open tab.
+    await page.clock.install({ time: new Date(today + "T09:00:02+03:00") });
+    awaitingStock = true;
+    await page.goto("https://dashboard.chaika.team/purchase-prices");
+    const table = page.locator(".warehouse-price-table");
+    await table.getByText("Нет данных об остатке").waitFor();
+    awaitingStock = false;
+    await page.clock.fastForward(121_000);
+    await table.getByText(/0 кг/).waitFor({ timeout: 5000 });
     enabled = false;
     await page.goto("https://dashboard.chaika.team/purchase-prices?kind=warehouse");
     await page.getByText("Закупочные цены по сети · все доступные заведения").waitFor();
