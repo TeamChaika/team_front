@@ -668,11 +668,13 @@ export function Overview({ tenant = false }: { tenant?: boolean }) {
       : "/overview?" + trendParams.toString(),
   );
   const prices = useData<PriceReport>(
-    tenant
+    tenant || !dashboardSectionAvailable(w.meta.sections, "purchase-prices")
       ? null
       : "/purchase-prices?" +
           w.query() +
-          "&kind=unlinked&exclude_household=true&recent_only=true&view=top_increases",
+          (w.meta.warehouse_purchases_enabled === true
+            ? "&kind=warehouse&exclude_household=true&recent_only=true&recent_period=month&view=top_increases"
+            : "&kind=unlinked&exclude_household=true&recent_only=true&view=top_increases"),
   );
   const data =
     state.data?.current.start === w.start && state.data.current.end === w.end
@@ -1050,7 +1052,7 @@ export function Overview({ tenant = false }: { tenant?: boolean }) {
                     </p>
                   )}
                 </section>
-                {!tenant && (
+                {!tenant && dashboardSectionAvailable(w.meta.sections, "purchase-prices") && (
                   <PriceLeaders prices={prices} onOpen={setSelectedPrice} />
                 )}
               </div>

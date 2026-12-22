@@ -3,6 +3,7 @@
 ```sh
 npm run build
 BROWSER_CHANNEL=chrome node tests/browser/tenantDashboard.smoke.mjs
+BROWSER_CHANNEL=chrome node tests/browser/warehousePrices.mjs
 BROWSER_CHANNEL=chrome node tests/browser/purchaseDigest.mjs
 BROWSER_CHANNEL=chrome node tests/browser/profitLoss.mjs
 BROWSER_CHANNEL=chrome node tests/browser/shiftNowCold.mjs
@@ -11,6 +12,8 @@ BROWSER_CHANNEL=chrome node tests/browser/shiftNowCold.mjs
 Нужен доступный пакет `playwright` и установленный Chrome. При необходимости
 укажите абсолютный путь к пакету через `PLAYWRIGHT_MODULE`. Без
 `BROWSER_CHANNEL` используется Chromium, установленный Playwright.
+
+`warehousePrices.mjs` проверяет в основном Dashboard сравнение с предыдущей поставкой на тот же склад, цену остатка, остаток в 09:00 МСК, выбор более ранней накладной и мобильный экран. `tenantDashboard.smoke.mjs` проверяет сохранение прежнего режима для кабинета компании.
 
 `purchaseDigest.mjs` проверяет вкладку рассылки в основной сборке: выбор канала по ссылке на сообщение, включение, отключение, конфликт версий и доступность по признаку из `/me`.
 
