@@ -8,6 +8,12 @@ import { useData } from "./useData";
 import { csv, dateText, number } from "./api";
 import { Feedback, PageTitle } from "./pages";
 import { PurchaseImpact } from "./PurchaseImpact";
+import {
+  WarehousePrices,
+  WarehouseSummary,
+  exportWarehousePrices,
+  type WarehouseFields,
+} from "./WarehousePrices";
 import { PurchaseModal } from "./PurchaseModal";
 import { price, signed, csvPrice } from "./purchasePriceFormat";
 import { priceTimeline, visibleChartLabels } from "./purchasePriceChart";
@@ -20,6 +26,7 @@ import { useAssistant } from "./AssistantContext";
 import {
   canReadPurchaseImpact,
   purchaseImpactNotice,
+  waitingForMorningStock,
   waitingForPurchaseImpact,
   purchasePriceFilters,
   purchasePriceReportPath,
@@ -60,7 +67,7 @@ type Baseline = {
   count: number;
   receipts: Observation[];
 };
-export type PriceChange = {
+export type PriceChange = Partial<WarehouseFields> & {
   product_id: string;
   product: string;
   code: string | null;
@@ -129,34 +136,42 @@ function Percent({ row }: { row: PriceChange }) {
   );
 }
 const identity = (r: PriceChange) =>
-  [r.product_id, r.store_id, r.unit_id, r.linked, r.current.date].join("/");
+  [r.product_id, r.store_id, r.unit_id, r.linked, r.current.date, r.document_id].join("/");
 const productOrder = new Intl.Collator("ru", { numeric: true });
 const emptyRows: PriceChange[] = [];
 
-export function PurchasePrices() {
+export function PurchasePrices({ tenant = false }: { tenant?: boolean }) {
   const w = useWorkspace();
+  const [search] = useSearchParams();
+  const warehouseEnabled = !tenant && w.meta.warehouse_purchases_enabled === true;
+  const warehouse = purchasePriceFilters(search, warehouseEnabled).kind === "warehouse";
   const params = new URLSearchParams(w.query());
-  params.delete("department_id");
+  if (!warehouse) params.delete("department_id");
   params.delete("start");
   params.delete("end");
-  const impactAllowed = canReadPurchaseImpact(w.meta.warehouse_scope?.mode);
+  const impactAllowed = !warehouse && canReadPurchaseImpact(w.meta.warehouse_scope?.mode);
   return (
     <PriceWorkspace
       key={JSON.stringify([
         params.toString(),
+        warehouseEnabled,
+        warehouse,
         impactAllowed,
         w.meta.warehouse_scope?.warehouse_ids,
       ])}
       scope={params.toString()}
+      warehouseEnabled={warehouseEnabled}
       impactAllowed={impactAllowed}
     />
   );
 }
 function PriceWorkspace({
   scope,
+  warehouseEnabled,
   impactAllowed,
 }: {
   scope: string;
+  warehouseEnabled: boolean;
   impactAllowed: boolean;
 }) {
   const assistant = useAssistant();
@@ -166,11 +181,13 @@ function PriceWorkspace({
     exclude_household: excludeHousehold,
     recent_only: recentOnly,
     product,
+    store,
     direction,
     threshold,
     sort,
     page,
-  } = purchasePriceFilters(searchParams);
+  } = purchasePriceFilters(searchParams, warehouseEnabled);
+  const warehouse = kind === "warehouse";
   function changeFilters(changes: Partial<PurchasePriceFilters>) {
     setSearchParams(
       (previous) => updatePurchasePriceFilters(previous, changes),
@@ -193,12 +210,14 @@ function PriceWorkspace({
     value.recent_only === recentOnly;
   const report = matchesFilters(state.data) ? state.data : null;
   const receiptsPreparedAt =
-    report?.kind === "receipts" ? report.receipts_prepared_at : undefined;
+    warehouse || kind === "receipts" ? report?.receipts_prepared_at : undefined;
   useEffect(() => {
     if (!report || state.refreshing || (receiptsPreparedAt && state.error))
       return;
     const interval = receiptsPreparedAt ? 30_000 : 120_000;
     const dayLoaded = todayReservation();
+    const reportDay = () => todayReservation(new Date(Date.now() - 9 * 60 * 60 * 1000));
+    const morningLoaded = reportDay();
     let lastCheck = Date.now();
     const check = () => {
       if (document.hidden || Date.now() - lastCheck < interval) return;
@@ -206,6 +225,9 @@ function PriceWorkspace({
         receiptsPreparedAt ||
         state.error ||
         todayReservation() !== dayLoaded ||
+        (warehouse && (reportDay() !== morningLoaded ||
+          waitingForMorningStock(report.rows) ||
+          report.rows.some((r) => r.morning_reason === "stale" || r.stock_reason === "stale"))) ||
         (impactAllowed && waitingForPurchaseImpact(report.impact_period))
       ) {
         lastCheck = Date.now();
@@ -220,6 +242,7 @@ function PriceWorkspace({
     };
   }, [
     impactAllowed,
+    warehouse,
     receiptsPreparedAt,
     report,
     state.error,
@@ -243,12 +266,21 @@ function PriceWorkspace({
   }
   const all = report?.rows ?? emptyRows;
   const historySize = report?.history_size ?? 6;
+  const stores = useMemo(() => {
+    const choices = new Map<string, string>();
+    for (const r of all) {
+      if (r.store_id) choices.set(r.store_id, [r.department, r.store].filter(Boolean).join(" · "));
+    }
+    return [...choices].map(([value, label]) => ({ value, label }))
+      .sort((a,b) => productOrder.compare(a.label,b.label));
+  }, [all]);
   const rows = useMemo(
     () =>
       all
         .filter(
           (r) =>
             (!product || r.product_id === product) &&
+            (!store || r.store_id === store) &&
             (direction === "all" ||
               (r.delta === null
                 ? "no_history"
@@ -268,13 +300,16 @@ function PriceWorkspace({
             productOrder.compare(a.product, b.product) ||
             identity(a).localeCompare(identity(b));
           if (sort === "date" || sort === "date_asc") return byReceipt;
-          if (sort === "weekly_desc" || sort === "weekly_asc") {
-            const left = a.impact?.weekly_delta ?? null;
-            const right = b.impact?.weekly_delta ?? null;
+          if (sort.startsWith("weekly_") || sort.startsWith("lot_")) {
+            const value = (row: PriceChange) => sort.startsWith("lot_")
+              ? row.lot_delta ?? null
+              : row.impact?.weekly_delta ?? null;
+            const left = value(a);
+            const right = value(b);
             if (left === null || right === null)
               return left === right ? byReceipt : left === null ? 1 : -1;
             return (
-              (sort === "weekly_asc"
+              (sort.endsWith("_asc")
                 ? Number(left) - Number(right)
                 : Number(right) - Number(left)) || byReceipt
             );
@@ -297,7 +332,7 @@ function PriceWorkspace({
                 : right - left;
           return difference || byReceipt;
         }),
-    [all, product, direction, threshold, sort],
+    [all, product, store, direction, threshold, sort],
   );
   const currentPage = Math.min(page, Math.max(1, Math.ceil(rows.length / 50)));
   const visible = rows.slice((currentPage - 1) * 50, currentPage * 50);
@@ -329,6 +364,7 @@ function PriceWorkspace({
     return { products: products.size, rises, falls };
   }, [rows]);
   function exportRows() {
+    if (warehouse) return exportWarehousePrices(rows);
     const cols = [
       ["product", "Товар"],
       ["product_id", "UUID товара"],
@@ -398,14 +434,16 @@ function PriceWorkspace({
     <>
       <PageTitle
         title="Изменение закупочных цен"
-        subtitle="Цена товара по доступным складам сети: последнее поступление и средняя 6 предыдущих."
+        subtitle={warehouse
+          ? "Последние закупки каждого склада, сравнение с прошлой поставкой и ценой остатка до прихода."
+          : "Последнее поступление по доступным складам сети и средняя цена шести предыдущих."}
       />
-      <div className="price-assistant-launch">
+      {!warehouse && <div className="price-assistant-launch">
         <Button variant="light" onClick={openAssistant}>
           ИИ-помощник
         </Button>
-      </div>
-      <div className="data-notice">
+      </div>}
+      {!warehouse && <div className="data-notice">
         {kind === "receipts"
           ? "Прямые закупки у внешних поставщиков и подтверждённые поступления через закупающее юрлицо сети. В истории показаны фактический поставщик и накладная склада приёмки."
           : "Товар объединён по всем доступным складам сети. Кнопка «Динамика» открывает цены и накладные с указанием складов. Разные единицы измерения и виды поступлений сравниваются отдельно."}
@@ -427,12 +465,12 @@ function PriceWorkspace({
             </button>
           </>
         )}
-      </div>
+      </div>}
       <section className="panel">
         <div className="price-household-filter">
           <Checkbox
             label="Были поступления за последний месяц"
-            description="На любой склад сети. История предыдущих поступлений сохраняется целиком."
+            description={warehouse ? "По каждому складу отдельно. Предыдущая закупка может быть старше месяца." : "На любой склад сети. История предыдущих поступлений сохраняется целиком."}
             checked={recentOnly}
             onChange={(event) => {
               changeFilters({
@@ -460,16 +498,29 @@ function PriceWorkspace({
             label="Поступления"
             value={kind}
             onChange={(v) => {
-              changeFilters({ kind: v ?? "receipts", product: null });
+              changeFilters({ kind: v ?? (warehouseEnabled ? "warehouse" : "receipts"), product: null, store: null });
               setSelected(null);
             }}
             data={[
-              { value: "receipts", label: "Закупки у поставщиков" },
+              ...(warehouseEnabled ? [{ value: "warehouse", label: "Закупки по складам" }] : []),
+              { value: "receipts", label: "Закупки по сети" },
               { value: "unlinked", label: "Без связанной расходной" },
               { value: "linked", label: "Со связанной расходной" },
               { value: "all", label: "Все поступления" },
             ]}
           />
+          {warehouse && (
+            <Select
+              label="Склад приёмки"
+              placeholder="Все доступные склады"
+              searchable
+              clearable
+              value={store}
+              onChange={(v) => changeFilters({ store: v })}
+              data={stores}
+              nothingFoundMessage="Склад не найден"
+            />
+          )}
           <Select
             label="Номенклатура"
             placeholder="Название или артикул"
@@ -487,7 +538,7 @@ function PriceWorkspace({
             data={[
               { value: "all", label: "Все товары" },
               { value: "unchanged", label: "Без изменения" },
-              { value: "no_history", label: "Первое поступление" },
+              { value: "no_history", label: warehouse ? "Нет прошлой цены" : "Первое поступление" },
               { value: "rise", label: "Подорожало" },
               { value: "fall", label: "Подешевело" },
             ]}
@@ -506,8 +557,12 @@ function PriceWorkspace({
           <Select
             label="Сортировка"
             value={sort}
-            onChange={(v) => changeFilters({ sort: v ?? "date" })}
+            onChange={(v) => changeFilters({ sort: v ?? (warehouse ? "lot_desc" : "date") })}
             data={[
+              ...(warehouse ? [
+                { value: "lot_desc", label: "Сначала рост за партию, ₽" },
+                { value: "lot_asc", label: "Сначала экономия за партию, ₽" },
+              ] : []),
               { value: "date", label: "Сначала последние поступления" },
               { value: "date_asc", label: "Сначала ранние поступления" },
               {
@@ -518,14 +573,14 @@ function PriceWorkspace({
                 value: "percent_asc",
                 label: "Изменение, %: от меньшего к большему",
               },
-              {
+              ...(!warehouse ? [{
                 value: "weekly_desc",
                 label: "За неделю: от большего к меньшему",
               },
               {
                 value: "weekly_asc",
                 label: "За неделю: от меньшего к большему",
-              },
+              }] : []),
               {
                 value: "percent",
                 label: "По величине изменения: рост и снижение",
@@ -551,17 +606,17 @@ function PriceWorkspace({
       >
         {report && (
           <>
-            <div className="price-summary" aria-label="Итоги изменений">
+            <div className={warehouse ? "price-summary price-warehouse-counts" : "price-summary"} aria-label="Итоги изменений">
               <div>
-                <span>Товаров в выборке</span>
+                <span>{warehouse ? "Товаров" : "Товаров в выборке"}</span>
                 <strong>{counts.products}</strong>
               </div>
               <div>
-                <span>Повышений цены</span>
+                <span>{warehouse ? "Рост цены" : "Повышений цены"}</span>
                 <strong className="price-rise">{counts.rises}</strong>
               </div>
               <div>
-                <span>Снижений цены</span>
+                <span>{warehouse ? "Снижение" : "Снижений цены"}</span>
                 <strong className="price-fall">{counts.falls}</strong>
               </div>
             </div>
@@ -572,11 +627,14 @@ function PriceWorkspace({
                   {receiptsPreparedAt && (
                     <p role="status">Цены на {dateText(receiptsPreparedAt)}</p>
                   )}
-                  <p>
-                    Последнее поступление каждого товара по доступной сети и
-                    отклонение от средней предыдущих поступлений.
-                  </p>
-                  {report?.impact_period?.status === "ready" && (
+                  {warehouse ? (
+                    <p>Разница за партию рассчитана по прошлой цене на том же складе.
+                      {report.recent_only && report.recent_since && ` Поступления с ${dateText(report.recent_since)}.`}</p>
+                  ) : (
+                    <p>Последнее поступление каждого товара по доступной сети и
+                      отклонение от средней предыдущих поступлений.</p>
+                  )}
+                  {!warehouse && report?.impact_period?.status === "ready" && (
                       <p>
                         Влияние за неделю — оценка по техкартам и продажам за{" "}
                         {dateText(report.impact_period.start)}–
@@ -594,7 +652,7 @@ function PriceWorkspace({
                       </p>
                     )}
                   {impactNotice && <p role="status">{impactNotice}</p>}
-                  {report?.impact_period?.coverage &&
+                  {!warehouse && report?.impact_period?.coverage &&
                     !report.impact_period.coverage.complete && (
                       <p role="status" className="price-rise">
                         Недельный расчёт пока недоступен: проверено{" "}
@@ -628,7 +686,9 @@ function PriceWorkspace({
                   CSV · все найденные
                 </Button>
               </div>
-              <div className="table-scroll">
+              {warehouse ? (
+                <WarehousePrices rows={visible} sort={sort} onSort={(value) => changeFilters({sort:value})} onSelect={setSelected} search={searchParams.toString()} />
+              ) : <div className="table-scroll">
                 <table>
                   <thead>
                     <tr>
@@ -864,11 +924,19 @@ function PriceWorkspace({
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </div>}
               {!rows.length && (
                 <p className="section-note">
-                  По выбранным условиям товаров не найдено. Проверьте
-                  номенклатуру и вид поступлений.
+                  По выбранным условиям товаров не найдено.{" "}
+                  {warehouse && (store || product || direction !== "all" || threshold !== "0")
+                    ? <button
+                        type="button"
+                        className="text-link"
+                        onClick={() => changeFilters({ store: null, product: null, direction: "all", threshold: "0" })}
+                      >
+                        Сбросить склад, товар и изменение цены
+                      </button>
+                    : "Проверьте номенклатуру и вид поступлений."}
                 </p>
               )}
               {rows.length > 0 && (
@@ -896,7 +964,7 @@ function PriceWorkspace({
                 </div>
               )}
             </section>
-            <p className="section-note">
+            {!warehouse && <p className="section-note">
               Сравнений по сети: {report.stats.observations}. Без истории:{" "}
               {report.stats.no_previous}. Совпадают со средней:{" "}
               {report.stats.unchanged}. Не удалось сравнить:{" "}
@@ -904,12 +972,17 @@ function PriceWorkspace({
               количества/суммы). История короче {report.history_size}{" "}
               поступлений: {report.stats.short_history}. Счётчики относятся ко
               всему выбранному виду поступлений.
-            </p>
+            </p>}
           </>
         )}
       </Feedback>
       <details className="panel price-method">
         <summary>Как считается цена</summary>
+        {warehouse ? <>
+          <p>Сравниваем товар в одной единице измерения на одном складе. Учитываем прямые закупки и подтверждённые поставки через закупающее юрлицо. Порядок задаёт дата и время поставки в накладной, в том числе при позднем вводе.</p>
+          <p>Каждая новая накладная показана отдельно. Если несколько прошлых накладных оформлены на одно время, их общую сумму делим на общее количество. Разница за партию равна изменению цены единицы, умноженному на объём новой закупки.</p>
+          <p>До прихода показываем стоимость запаса на единицу и отклонение цены закупки от неё. При неположительном остатке или отсутствии надёжной оценки сравнение недоступно. Утренний остаток показывает количество на 09:00 МСК в указанную дату.</p>
+        </> : <>
         <p>
           Для последней закупки товара по сети берём 6 предыдущих поступлений на
           любые доступные склады: средневзвешенная цена = их общая сумма ÷ общее
@@ -942,6 +1015,7 @@ function PriceWorkspace({
           количества, такое сравнение пропускаем, не подменяя поступление более
           старым.
         </p>
+        </>}
       </details>
       <PurchaseModal
         opened={Boolean(report && impactAllowed && impact)}
@@ -1064,9 +1138,17 @@ export function PriceDetails({
   const params = new URLSearchParams(scope);
   params.set("product_id", row.product_id);
   params.delete("store_id");
+  params.delete("document_id");
   params.set("unit_id", row.unit_id);
-  params.set("linked", String(row.linked));
-  if (kind === "receipts") params.set("kind", kind);
+  const warehouse = kind === "warehouse";
+  if (warehouse) params.delete("linked");
+  else params.set("linked", String(row.linked));
+  const [earlierId, setEarlierId] = useState<string | null>(null);
+  if (kind === "receipts" || warehouse) params.set("kind", kind);
+  if (warehouse && row.store_id && row.document_id) {
+    params.set("store_id", row.store_id);
+    params.set("document_id", earlierId ?? row.document_id);
+  }
   const state = useData<PriceChange>(
     "/purchase-prices/history?" + params.toString(),
     false,
@@ -1082,11 +1164,28 @@ export function PriceDetails({
     () => (selected ? purchaseInvoiceRows([selected.current]) : []),
     [selected],
   );
+  const compareInvoice = (invoice: InvoiceRow) =>
+    warehouse && (
+      <button
+        className="text-link warehouse-compare"
+        type="button"
+        aria-label={"Сравнить закупку по накладной " + (invoice.document_number || dateText(invoice.date))}
+        onClick={() => setEarlierId(invoice.document_id)}
+      >
+        Сравнить
+      </button>
+    );
   return (
+    <>
+    {warehouse && earlierId && (
+      <Button variant="subtle" size="xs" onClick={() => setEarlierId(null)}>
+        К последней закупке
+      </Button>
+    )}
     <Feedback state={state}>
       {selected && (
         <>
-          <PriceDetailSummary row={selected} />
+          {warehouse ? <WarehouseSummary row={selected} /> : <PriceDetailSummary row={selected} />}
           <div
             className={
               selected.previous.receipts.length === 1
@@ -1095,7 +1194,7 @@ export function PriceDetails({
             }
           >
             <Sources
-              title="Последнее поступление"
+              title={earlierId ? "Выбранное поступление" : "Последнее поступление"}
               invoices={currentInvoices}
               unit={selected.unit}
               showFigures={currentInvoices.length > 1}
@@ -1119,13 +1218,13 @@ export function PriceDetails({
                   exportHistory(selected, [
                     ...currentInvoices,
                     ...previousInvoices,
-                  ])
+                  ], !!earlierId)
                 }
               >
                 CSV истории
               </Button>
             </div>
-            {selected.previous.count > 0 && (
+            {!warehouse && selected.previous.count > 0 && (
               <p className="muted">
                 {dateText(selected.previous.date_from)}
                 {selected.previous.date_from !== selected.previous.date &&
@@ -1169,6 +1268,7 @@ export function PriceDetails({
                       <td className="numeric">{price(invoice.sum)}</td>
                       <td>
                         <InvoiceLink invoice={invoice} />
+                        {compareInvoice(invoice)}
                       </td>
                     </tr>
                   ))}
@@ -1208,6 +1308,7 @@ export function PriceDetails({
                   />
                   <InvoiceRoute invoice={invoice} />
                   <InvoiceLink invoice={invoice} />
+                  {compareInvoice(invoice)}
                 </li>
               ))}
             </ol>
@@ -1226,6 +1327,7 @@ export function PriceDetails({
         </>
       )}
     </Feedback>
+    </>
   );
 }
 
@@ -1330,7 +1432,7 @@ function InvoiceLink({
   );
 }
 
-function exportHistory(row: PriceChange, invoices: InvoiceRow[]) {
+function exportHistory(row: PriceChange, invoices: InvoiceRow[], earlier = false) {
   csv(
     "Динамика цены — " + row.product,
     [
@@ -1339,7 +1441,7 @@ function exportHistory(row: PriceChange, invoices: InvoiceRow[]) {
       ["amount", "Количество товара"],
       ["sum", "Сумма по товару"],
       ["unit", "Единица"],
-      ["latest", "Последнее поступление"],
+      ["latest", earlier ? "Выбранное поступление" : "Последнее поступление"],
       ["documents", "Накладная и UUID"],
       ["suppliers", "Поставщик"],
       ["stores", "Склады приёмки"],
@@ -1381,7 +1483,7 @@ function exportHistory(row: PriceChange, invoices: InvoiceRow[]) {
 function PriceChart({ row }: { row: PriceChange }) {
   const { ref, width } = useElementSize<HTMLDivElement>();
   const chartWidth = Math.max(280, Math.round(width || 740));
-  const observations = [...row.previous.receipts, row.current];
+  const observations = [...row.previous.receipts, row.current].filter((r) => r.price != null);
   const values = observations.map((o) => Number(o.price));
   const min = Math.min(...values),
     max = Math.max(...values);

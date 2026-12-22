@@ -263,6 +263,7 @@ export type Meta = {
   feature_readiness?: FeatureReadiness;
   data_status?: DataStatus;
   warehouse_scope?: { mode: "all" | "selected"; warehouse_ids: string[] };
+  warehouse_purchases_enabled?: boolean;
   warehouse_capabilities?: {
     supported_sections: string[];
     unsupported_sections: string[];
