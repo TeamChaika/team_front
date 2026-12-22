@@ -783,3 +783,8 @@
 .overview-trend-quality[open] > summary {
   margin-bottom: 8px;
 }
+.overview-price-store {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+}

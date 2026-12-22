@@ -30,7 +30,7 @@
 | Права на документы | [DocumentAccess.tsx](../src/DocumentAccess.tsx), [CommercialInvoiceAccess.tsx](../src/CommercialInvoiceAccess.tsx), [documents.md](CODEMAPS/documents.md) |
 | Создание контрагентов в iiko и восстановление операции | [CommercialCounterpartyCreate.tsx](../src/CommercialCounterpartyCreate.tsx), [commercialCounterpartyModel.ts](../src/commercialCounterpartyModel.ts), [CounterpartyPermission.tsx](../src/CounterpartyPermission.tsx); [контракт](CODEMAPS/documents.md#создание-контрагентов-в-iiko) |
 | Ограничение всех данных выбранными складами | [ManagementPage.tsx](../src/ManagementPage.tsx), [App.tsx](../src/App.tsx), [api.ts](../src/api.ts); [границы](CODEMAPS/interface.md#ограничение-по-складам) |
-| Закупочные цены, история накладных, фильтры и недельное влияние | [PurchasePrices.tsx](../src/PurchasePrices.tsx), [purchaseInvoiceHistory.ts](../src/purchaseInvoiceHistory.ts), [purchasePriceChart.ts](../src/purchasePriceChart.ts), [purchasePriceReport.ts](../src/purchasePriceReport.ts), [PurchaseImpact.tsx](../src/PurchaseImpact.tsx) |
+| Закупочные цены по складам, остатки в 09:00 МСК, история и недельное влияние | [PurchasePrices.tsx](../src/PurchasePrices.tsx), [WarehousePrices.tsx](../src/WarehousePrices.tsx), [purchaseInvoiceHistory.ts](../src/purchaseInvoiceHistory.ts), [purchasePriceChart.ts](../src/purchasePriceChart.ts), [purchasePriceReport.ts](../src/purchasePriceReport.ts), [PurchaseImpact.tsx](../src/PurchaseImpact.tsx), [контракт закупок](CODEMAPS/integrations.md) |
 | Помощник и его источники | [PurchaseAssistant.tsx](../src/PurchaseAssistant.tsx), [integrations.md](CODEMAPS/integrations.md) |
 | Остатки и поиск товара | [BalancesPage.tsx](../src/BalancesPage.tsx), [BalanceSearch.tsx](../src/BalanceSearch.tsx) |
 | Сотрудники iiko | [EmployeeEditor.tsx](../src/EmployeeEditor.tsx), [interface.md](CODEMAPS/interface.md) |
@@ -260,4 +260,4 @@ Browser smoke покрывает setup owner с `can_manage=false`, пустые
 
 Переходы из обзора в продажи (KPI, график периода, список ресторанов, блюда и уведомления) фиксируют UUID эффективной выборки перед навигацией: `Workspace.preserveDepartmentScope` / `drilldownDepartments`. Неявная вся сеть не расширяется архивом на странице продаж. Пустая область «Показателей» приостанавливает запросы и сохраняет период/фильтры компонента.
 
-В обзоре `Workspace.query()` также материализует эффективные UUID для фоновых и вторичных запросов (график, закупочные цены и `PriceDetails`); самостоятельная страница закупочных цен сохраняет прежний сетевой режим.
+В обзоре `Workspace.query()` включает эффективные UUID для графика, закупочных цен и `PriceDetails`. В основном Dashboard с `warehouse_purchases_enabled: true` страница закупочных цен по умолчанию показывает закупки по складам выбранных заведений. Сравнение по всей доступной сети открывается отдельным фильтром. Кабинеты компаний и сборки с прежним API сохраняют сетевой режим.

@@ -45,6 +45,7 @@ export async function verifyPurchasePrices(context, meta) {
         departments: meta.departments.slice(0, 1),
         sections: ["purchase-prices", "invoices", "products"],
         warehouse_scope: { mode: "all", warehouse_ids: [] },
+        warehouse_purchases_enabled: false,
       },
     }));
     await page.route("**/api/saas-tenant/*/support/events", (route) => route.fulfill({ status: 204 }));
@@ -178,6 +179,100 @@ export async function verifyPurchasePrices(context, meta) {
     assert.match(csv, /"120,12345"/);
     assert.doesNotMatch(csv, /"Ингредиент 0"/);
     assert.deepEqual(errors, []);
+  } finally {
+    await page.close();
+  }
+}
+
+export async function verifyWarehousePrices(context, meta, artifacts) {
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const today = "2026-10-09", past = "2026-10-04", earlierDate = "2026-10-02";
+  const product = "Тестовая крупа", store = "Склад горячего цеха";
+  let enabled = true;
+  const warehouse = {
+    ...rows[0], store, store_id: "store1", supplier: "Учебная ферма", product,
+    document_number: past, document_id: "invoice-" + past,
+    current: receipt(past, "115", "Учебная ферма"),
+    previous: { ...receipt(earlierDate, "100"), count: 1, date_from: earlierDate, receipts: [receipt(earlierDate, "100")] },
+    stock_price: "125", stock_percent: "-8", stock_reason: null, stock_as_of: "2026-10-03T23:59:59",
+    morning_at: today + "T06:00:00Z", morning_amount: "0", morning_reason: null,
+    delta: "15", percent: "15", lot_delta: "15",
+  };
+  warehouse.current.lines[0].store = store;
+  warehouse.previous.receipts[0].lines[0].store = store;
+  const earlierPurchase = {
+    ...warehouse, current: receipt(earlierDate, "100"), document_id: "invoice-" + earlierDate,
+    document_number: earlierDate, previous: { price: null, date:null, count:0, receipts:[] },
+    stock_price: null, stock_percent:null, stock_reason:"missing", stock_as_of:null, percent:null, delta:null,lot_delta:null,
+  };
+  try {
+    await page.route("**/api/me", (route) => route.fulfill({ json: {
+      ...meta, user: { ...meta.user, role:"manager" }, departments:meta.departments.slice(0,1),
+      warehouse_purchases_enabled: enabled,
+      sections:["purchase-prices","balances","invoices"],warehouse_scope:{ mode:"selected",warehouse_ids:["store1"] },
+    }}));
+    await page.route("**/api/purchase-prices?*", (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      if (!enabled) {
+        assert.equal(params.get("kind"), "receipts");
+        return route.fulfill({ json: {
+          kind: "receipts", rows:[rows[3]], recent_only:true, recent_since:cutoff,
+          exclude_household:true, history_size:6, stats:{ observations:1 },
+        }});
+      }
+      assert.equal(params.get("kind"),"warehouse");
+      assert.equal(params.has("include_impact"),false);
+      return route.fulfill({ json: {
+        kind:"warehouse", rows:[warehouse], recent_only:true, recent_since:cutoff, exclude_household:true,
+        history_size:6, stats:{ observations:1 }, comparison_method:"warehouse_previous",
+      }});
+    });
+    await page.route("**/api/purchase-prices/history?*", (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      assert.equal(params.get("store_id"),warehouse.store_id);
+      assert.equal(params.get("kind"),"warehouse");
+      assert.equal(params.has("linked"), false);
+      assert.equal(params.get("product_id"), warehouse.product_id);
+      assert.equal(params.get("unit_id"), warehouse.unit_id);
+      assert.ok([warehouse.document_id, earlierPurchase.document_id].includes(params.get("document_id")));
+      return route.fulfill({ json: params.get("document_id") === earlierPurchase.document_id ? earlierPurchase : warehouse });
+    });
+    await page.goto("https://dashboard.chaika.team/purchase-prices");
+    await page.getByRole("heading",{name:"Закупочные цены · 1"}).waitFor();
+    for (const width of [1440,390]) {
+      await page.setViewportSize({width,height:860});
+      const row = page.locator(".warehouse-price-table tbody tr").first();
+      const content = (await row.innerText()).replace(/\s+/g," ");
+      for (const expected of [store, "Учебная ферма", "+15%", "-8%", "0 кг", "09.10.2026", "04.10.2026", "02.10.2026"]) {
+        assert.ok(content.includes(expected), expected + " in " + content);
+      }
+      assert.ok(await page.evaluate(() => document.body.scrollWidth <= window.innerWidth + 1));
+      const actions = await page.locator(".topbar-actions").boundingBox();
+      const picker = await page.locator(".restaurant-picker-trigger").boundingBox();
+      assert.ok(actions.y + actions.height <= picker.y, "header actions overlap the restaurant picker");
+      if (width < 700) assert.ok(await row.evaluate((r) => r.scrollWidth <= r.clientWidth + 1));
+      if (artifacts) await page.screenshot({path: artifacts + "/warehouse-" + width + ".png", fullPage:true});
+      await row.getByRole("button",{name:/Динамика цены/}).click();
+      const dialog=page.getByRole("dialog");
+      const summary=dialog.getByRole("region",{name:"Сравнение закупочной цены"});
+      await summary.getByText("Остаток в 09:00 МСК").waitFor();
+      assert.ok((await summary.innerText()).includes("09.10.2026"));
+      if (artifacts) await page.screenshot({path: artifacts + "/warehouse-detail-" + width + ".png", animations:"disabled"});
+      await dialog.getByRole("button",{name:"Сравнить закупку по накладной " + earlierDate}).click();
+      await summary.getByText("Нет данных об остатке").waitFor();
+      await dialog.getByRole("button",{name:"К последней закупке"}).click();
+      await summary.getByText("-8%", {exact:true}).waitFor();
+      await dialog.getByRole("button",{name:"Закрыть сравнение накладных"}).click();
+      await dialog.waitFor({state:"hidden"});
+    }
+    enabled = false;
+    await page.goto("https://dashboard.chaika.team/purchase-prices?kind=warehouse");
+    await page.getByText("Закупочные цены по сети · все доступные заведения").waitFor();
+    await page.getByRole("heading",{name:"Закупочные цены · 1"}).waitFor();
+    assert.equal(await page.locator(".warehouse-price-table").count(), 0);
+    assert.deepEqual(errors,[]);
   } finally {
     await page.close();
   }

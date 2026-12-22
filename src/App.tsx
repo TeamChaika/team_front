@@ -92,6 +92,7 @@ const PurchasePrices = lazy(() =>
 import { AssistantProvider } from "./AssistantContext";
 import { AssistantLayout, AssistantToggle } from "./AssistantRail";
 import { RestaurantPicker } from "./RestaurantPicker";
+import { purchasePriceFilters } from "./purchasePriceReport";
 const Indicators = lazy(() =>
   import("./Indicators").then((module) => ({ default: module.Indicators })),
 );
@@ -593,6 +594,12 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
     tenant && !tenant.preserveHistoryReads
       ? (meta.feature_readiness ?? tenant.featureReadiness)
       : undefined;
+  const warehousePrices =
+    location.pathname === "/purchase-prices" &&
+    purchasePriceFilters(
+      new URLSearchParams(location.search),
+      !tenant && meta.warehouse_purchases_enabled === true,
+    ).kind === "warehouse";
   const financeAccess = meta.profit_loss_access;
   const showFinance = hasProfitLossAccess(financeAccess, Boolean(tenant))
     && !meta.warehouse_capabilities?.unsupported_sections.includes("profit-loss");
@@ -849,7 +856,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
               </div>
             </aside>
             <div className="main-area">
-              <header className="topbar">
+              <header className={warehousePrices ? "topbar warehouse-prices-header" : "topbar"}>
                 <button
                   className="mobile-menu"
                   onClick={() => setMobile(true)}
@@ -897,7 +904,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                         <IconMenu2 />
                       </button>
                     )}
-                    {location.pathname === "/purchase-prices" ? (
+                    {location.pathname === "/purchase-prices" && !warehousePrices ? (
                       <span className="muted">
                         Закупочные цены по сети · все доступные заведения
                       </span>
@@ -1157,7 +1164,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                         />
                         <Route
                           path="/purchase-prices"
-                          element={<PurchasePrices />}
+                          element={<PurchasePrices tenant={Boolean(tenant)} />}
                         />
                         <Route path="/balances" element={<BalancesPage />} />
                         <Route path="/status" element={<StatusPage />} />

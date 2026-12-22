@@ -230,6 +230,123 @@
   gap: 6px;
   flex-wrap: wrap;
 }
+.warehouse-price-table :is(th, td) {
+  padding-inline: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.warehouse-price-table td:first-child {
+  min-width: 10rem;
+}
+.warehouse-price-table td:nth-child(2) {
+  min-width: 7rem;
+}
+.warehouse-price-table time {
+  display: block;
+}
+.warehouse-price-table .price-subtext {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: normal;
+  word-break: normal;
+}
+.warehouse-price-table :is(.numeric, .price-rise, .price-fall) {
+  white-space: nowrap;
+}
+.warehouse-price-table .numeric .price-subtext {
+  min-width: 5rem;
+}
+.warehouse-price-table .warehouse-price-product .text-link {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.price-warehouse-summary dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 12px;
+  margin: 14px 0 0;
+  font-size: 13px;
+}
+.price-warehouse-summary dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.price-warehouse-summary dd {
+  margin: 3px 0 0;
+}
+.price-warehouse-summary .price-subtext {
+  margin-top: 2px;
+}
+.price-warehouse-summary time {
+  display: block;
+}
+.warehouse-compare {
+  display: block;
+  padding-block: 4px;
+}
+@media (max-width: 800px) {
+  .warehouse-price-table,
+  .warehouse-price-table tbody {
+    display: block;
+  }
+  .warehouse-price-table thead {
+    display: none;
+  }
+  .warehouse-price-table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    padding: 18px 16px;
+    border-top: 1px solid var(--border);
+  }
+  .warehouse-price-table tr:hover {
+    background: transparent;
+  }
+  .warehouse-price-table td,
+  .warehouse-price-table td:first-child,
+  .warehouse-price-table td:nth-child(2),
+  .warehouse-price-table td.numeric {
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+    font-size: 14px;
+  }
+  .warehouse-price-table td[data-label]::before {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--muted);
+    content: attr(data-label);
+    font-size: 12px;
+  }
+  .warehouse-price-table td:first-child,
+  .warehouse-price-table td:last-child {
+    grid-column: 1 / -1;
+  }
+  .warehouse-price-table td:first-child,
+  .warehouse-price-table td:first-child .text-link {
+    font-size: 16px;
+  }
+  .warehouse-price-action button {
+    width: 100%;
+    min-height: 42px;
+  }
+  .price-warehouse-summary dl {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 8px;
+  }
+  .price-detail-summary.price-warehouse-summary {
+    position: static;
+  }
+  .warehouse-compare {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    margin-left: 12px;
+  }
+}
 .price-weekly {
   min-width: 145px;
 }
@@ -301,10 +418,31 @@
   }
 }
 @media (max-width: 600px) {
+  .topbar.warehouse-prices-header {
+    min-height: 57px;
+    height: auto;
+    padding-block: 8px;
+  }
+  .warehouse-prices-header .breadcrumb {
+    display: none;
+  }
   .price-filters,
   .price-summary,
   .price-comparison {
     grid-template-columns: 1fr;
+  }
+  .price-summary.price-warehouse-counts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    margin: 14px 0;
+  }
+  .price-warehouse-counts > div {
+    padding: 10px 8px;
+    font-size: 12px;
+  }
+  .price-warehouse-counts strong {
+    margin-top: 4px;
+    font-size: 20px;
   }
   .purchase-modal-inner {
     padding: 0;

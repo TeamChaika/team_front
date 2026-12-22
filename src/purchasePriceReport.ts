@@ -11,19 +11,21 @@ export function canReadPurchaseImpact(warehouseMode?: "all" | "selected") {
 }
 
 const filterDefaults = {
-  kind: "receipts",
+  kind: "warehouse",
   exclude_household: true,
   recent_only: true,
   product: null as string | null,
+  store: null as string | null,
   direction: "all",
   threshold: "0",
-  sort: "date",
+  sort: "lot_desc",
   page: 1,
 };
 export type PurchasePriceFilters = typeof filterDefaults;
 
 export function purchasePriceFilters(
   params: URLSearchParams,
+  warehouseEnabled = false,
 ): PurchasePriceFilters {
   function option(
     key: "kind" | "direction" | "threshold" | "sort",
@@ -33,11 +35,23 @@ export function purchasePriceFilters(
     return value && values.includes(value) ? value : filterDefaults[key];
   }
   const page = Number(params.get("page"));
+  const requested = option("kind", [
+    "warehouse",
+    "receipts",
+    "all",
+    "unlinked",
+    "linked",
+  ]);
+  const kind =
+    requested === "warehouse" && !warehouseEnabled ? "receipts" : requested;
+  const warehouse = kind === "warehouse";
+  const sort = params.get("sort");
   return {
-    kind: option("kind", ["receipts", "all", "unlinked", "linked"]),
+    kind,
     exclude_household: params.get("exclude_household") !== "false",
     recent_only: params.get("recent_only") !== "false",
     product: params.get("product") || null,
+    store: warehouse ? params.get("store") || null : null,
     direction: option("direction", [
       "all",
       "rise",
@@ -46,15 +60,22 @@ export function purchasePriceFilters(
       "no_history",
     ]),
     threshold: option("threshold", ["0", "1", "5", "10"]),
-    sort: option("sort", [
-      "date",
-      "date_asc",
-      "percent",
-      "percent_asc",
-      "percent_desc",
-      "weekly_asc",
-      "weekly_desc",
-    ]),
+    sort:
+      sort &&
+      [
+        "date",
+        "date_asc",
+        "percent",
+        "percent_asc",
+        "percent_desc",
+        ...(warehouse
+          ? ["lot_asc", "lot_desc"]
+          : ["weekly_asc", "weekly_desc"]),
+      ].includes(sort)
+        ? sort
+        : warehouse
+          ? filterDefaults.sort
+          : "date",
     page: Number.isSafeInteger(page) && page >= 1 ? page : 1,
   };
 }
@@ -87,7 +108,8 @@ export function purchasePriceReportPath(
   if (recentOnly) params.set("recent_period", "month");
   else params.delete("recent_period");
   params.delete("include_impact");
-  if (includeImpact) params.set("include_impact", "true");
+  if (includeImpact && kind !== "warehouse")
+    params.set("include_impact", "true");
   return "/purchase-prices?" + params.toString();
 }
 

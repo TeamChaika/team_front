@@ -11,13 +11,18 @@ import {
   IconTrendingUp,
 } from "@tabler/icons-react";
 import { dateText } from "./api";
+import { signed } from "./purchasePriceFormat";
 import type { PriceChange } from "./PurchasePrices";
 import { LazyPriceDetails } from "./LazyPriceDetails";
 import { Feedback } from "./pages";
 import type { OverviewData } from "./Overview";
 import type { useData } from "./useData";
 
-export type PriceReport = { rows: PriceChange[]; recent_since: string };
+export type PriceReport = {
+  kind?: string;
+  rows: PriceChange[];
+  recent_since: string;
+};
 type Prices = ReturnType<typeof useData<PriceReport>>;
 export const dashboardNumber = (value: string | number | null) =>
   value === null
@@ -25,10 +30,16 @@ export const dashboardNumber = (value: string | number | null) =>
     : new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1 }).format(
         Number(value),
       );
-const rises = (prices: Prices) =>
-  (prices.data?.rows ?? [])
-    .filter((row) => row.percent !== null && Number(row.percent) > 0)
-    .sort((a, b) => Number(b.percent) - Number(a.percent));
+function rises(prices: Prices) {
+  const value = (row: PriceChange) =>
+    Number(prices.data?.kind === "warehouse" ? row.lot_delta : row.percent);
+  return (prices.data?.rows ?? [])
+    .filter((row) => value(row) > 0)
+    .sort((a, b) => value(b) - value(a));
+}
+
+const priceKey = (row: PriceChange) =>
+  [row.product_id, row.unit_id, row.store_id, row.document_id].join("/");
 
 // The targets belong to the app shell, keeping the chat mounted between pages.
 export function OverviewPortal({
@@ -53,10 +64,15 @@ export function PriceLeaders({
   onOpen: (row: PriceChange) => void;
 }) {
   const rows = rises(prices).slice(0, 5);
+  const warehouse = prices.data?.kind === "warehouse";
   return (
     <section className="panel overview-price-leaders">
       <div className="panel-heading">
-        <h2>Топ-5 роста закупочных цен</h2>
+        <h2>
+          {warehouse
+            ? "Топ-5 подорожаний за партию"
+            : "Топ-5 роста закупочных цен"}
+        </h2>
         <Link to="/purchase-prices" className="text-link">
           Все <IconArrowRight size={14} />
         </Link>
@@ -68,12 +84,12 @@ export function PriceLeaders({
               <tr>
                 <th>Товар</th>
                 <th className="numeric">Цена</th>
-                <th className="numeric">Δ</th>
+                <th className="numeric">{warehouse ? "За партию" : "Δ"}</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => (
-                <tr key={row.product_id + row.unit_id + row.linked}>
+                <tr key={priceKey(row)}>
                   <td>
                     <button className="inline-link" onClick={() => onOpen(row)}>
                       <span className="overview-product-icon">
@@ -81,12 +97,19 @@ export function PriceLeaders({
                       </span>
                       {row.product}
                     </button>
+                    {warehouse && (
+                      <small className="overview-price-store">
+                        {row.store}
+                      </small>
+                    )}
                   </td>
                   <td className="numeric">
                     {dashboardNumber(row.current.price)} ₽/{row.unit}
                   </td>
                   <td className="numeric overview-rise">
-                    +{dashboardNumber(row.percent)}%
+                    {warehouse
+                      ? signed(row.lot_delta ?? null) + " ₽"
+                      : "+" + dashboardNumber(row.percent) + "%"}
                   </td>
                 </tr>
               ))}
@@ -177,9 +200,12 @@ export function OverviewNotifications({
   const priceRows = rises(prices);
   priceRows.slice(0, 3).forEach((row) =>
     alerts.push({
-      id: row.product_id + row.unit_id,
+      id: priceKey(row),
       title: "Рост закупочной цены",
-      detail: `${row.product} (+${dashboardNumber(row.percent)}%)`,
+      detail:
+        prices.data?.kind === "warehouse"
+          ? `${row.product} · ${row.store} · ${signed(row.lot_delta ?? null)} ₽ за партию`
+          : `${row.product} (+${dashboardNumber(row.percent)}%)`,
       stamp: dateText(row.current.date).split(",")[0],
       icon: IconTrendingUp,
       row,
@@ -275,8 +301,10 @@ export function OverviewNotifications({
           )}
       </div>
       <p className="overview-top-note">
-        Продажи — за выбранный период. Цены — по последним поступлениям;
-        показаны до 3 наибольших повышений.
+        Продажи за выбранный период.{" "}
+        {prices.data?.kind === "warehouse"
+          ? "В закупках показаны три наибольших удорожания партий к прошлой цене на том же складе."
+          : "Цены по последним поступлениям. Показаны до трёх наибольших повышений."}
       </p>
     </section>
   );
@@ -301,9 +329,10 @@ export function OverviewPriceModal({
     >
       {row && (
         <LazyPriceDetails
-          key={row.product_id + row.unit_id}
+          key={priceKey(row)}
           row={row}
           scope={scope}
+          kind={row.document_id && row.store_id ? "warehouse" : undefined}
         />
       )}
     </PurchaseModal>

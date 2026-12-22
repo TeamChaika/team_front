@@ -4,7 +4,8 @@
 
 | URL или задача | Компонент и источник |
 | --- | --- |
-| `/`, обзор | [Overview.tsx](../../src/Overview.tsx), [OverviewCards.tsx](../../src/OverviewCards.tsx); `GET /overview`, `GET /purchase-prices` |
+| `/`, обзор | [Overview.tsx](../../src/Overview.tsx), [OverviewCards.tsx](../../src/OverviewCards.tsx), `GET /overview`, `GET /purchase-prices?kind=warehouse&view=top_increases` для пяти наибольших удорожаний партии в рублях |
+| `/purchase-prices`, закупки | [PurchasePrices.tsx](../../src/PurchasePrices.tsx) и [WarehousePrices.tsx](../../src/WarehousePrices.tsx). Основной Dashboard при `warehouse_purchases_enabled: true` показывает фильтр заведений, склад, партию, цену до поставки, остаток в 09:00 МСК, историю и CSV. [Контракт](integrations.md) |
 | График за 30 завершённых дней | В основном кабинете отдельный `GET /overview` получает `view=trend` и выбранную календарную группировку. Смена показателя использует те же данные. При совпадении периода с полным обзором график берётся из него; клиентский кабинет сохраняет действующий запрос полного отчёта. |
 | `/indicators` | [Indicators.tsx](../../src/Indicators.tsx), [indicatorPeriods.ts](../../src/indicatorPeriods.ts); `GET /indicators/filters`, `POST /indicators/metric/:key` |
 | `/sales?kind=...` | `SalesPage` в [pages.tsx](../../src/pages.tsx); `GET /sales/:kind` |
