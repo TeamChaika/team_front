@@ -10,6 +10,19 @@ export function canReadPurchaseImpact(warehouseMode?: "all" | "selected") {
   return warehouseMode !== "selected";
 }
 
+// The list can finish loading before the 09:00 snapshot is published. Only
+// retry an entirely missing snapshot briefly. An absent item may stay absent.
+export function waitingForMorningStock(
+  rows: { morning_at?: string | null; morning_reason?: string | null }[],
+  now = Date.now(),
+) {
+  const date = rows[0]?.morning_at?.slice(0, 10);
+  if (!date) return false;
+  const age = now - Date.parse(date + "T09:00:00+03:00");
+  return age >= 0 && age < 10 * 60_000 &&
+    rows.every((row) => row.morning_reason === "missing");
+}
+
 const filterDefaults = {
   kind: "warehouse",
   exclude_household: true,

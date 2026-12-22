@@ -26,6 +26,7 @@ import { useAssistant } from "./AssistantContext";
 import {
   canReadPurchaseImpact,
   purchaseImpactNotice,
+  waitingForMorningStock,
   waitingForPurchaseImpact,
   purchasePriceFilters,
   purchasePriceReportPath,
@@ -225,6 +226,7 @@ function PriceWorkspace({
         state.error ||
         todayReservation() !== dayLoaded ||
         (warehouse && (reportDay() !== morningLoaded ||
+          waitingForMorningStock(report.rows) ||
           report.rows.some((r) => r.morning_reason === "stale" || r.stock_reason === "stale"))) ||
         (impactAllowed && waitingForPurchaseImpact(report.impact_period))
       ) {
