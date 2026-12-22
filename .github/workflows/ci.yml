@@ -41,7 +41,13 @@ jobs:
             -v "$PWD/dist:/usr/share/nginx/html:ro" nginx:alpine)
           trap 'docker rm -f "$container" >/dev/null' EXIT
           base="http://$(docker port "$container" 80/tcp)"
-          curl -fsS --retry 10 --retry-connrefused "$base/purchase-prices" -D /tmp/spa.headers -o /tmp/spa.html
+          # Docker can reset the initial connection until the nginx worker is ready.
+          if ! curl -fsS --max-time 3 --retry 10 --retry-delay 1 --retry-all-errors \
+            --retry-max-time 20 "$base/purchase-prices" -o /dev/null; then
+            docker logs --tail 30 "$container"
+            exit 1
+          fi
+          curl -fsS "$base/purchase-prices" -D /tmp/spa.headers -o /tmp/spa.html
           cmp dist/index.html /tmp/spa.html
           grep -iq '^Cache-Control: no-cache' /tmp/spa.headers
           curl -fsS -H 'Host: dashboard.chaika.team' "$base/telegram/shift-now?launch=1" -D /tmp/mini.headers -o /tmp/mini.html
