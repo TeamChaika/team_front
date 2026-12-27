@@ -8,6 +8,7 @@ import { dashboardTheme } from "./dashboardTheme";
 import { installChunkReloadHandler } from "./chunkRecovery";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { setDisplayTimeZone } from "./displayTimeZone";
+import { readColorScheme } from "./themePreference";
 import { dashboardHost, loadSharedTenantEntry } from "./sharedDashboardEntry";
 import { isTenantRecoveryPage } from "./tenantRecoveryRequest";
 import type { SaasEntry } from "./saasTenantApi";
@@ -140,9 +141,13 @@ function SharedDashboard() {
   );
 }
 installChunkReloadHandler();
+const initialColorScheme = readColorScheme();
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <MantineProvider theme={dashboardTheme} defaultColorScheme="dark">
+    <MantineProvider
+      theme={dashboardTheme}
+      defaultColorScheme={initialColorScheme}
+    >
       <ErrorBoundary scope="app">
         <Suspense fallback={opening}>
           <SharedDashboard />

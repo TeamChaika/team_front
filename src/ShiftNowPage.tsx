@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Button, Loader, Modal, SegmentedControl, TextInput } from "@mantine/core";
 import { IconRefresh, IconSearch } from "@tabler/icons-react";
 import { api, ApiError } from "./api";
+import { formatDisplayTime } from "./displayTimeZone";
 import { PageTitle } from "./pages";
 import {
   allShiftOrders, groupShiftOrders, isCashShiftClosed, searchShiftOrder, shiftLastKnown, shiftOrders, shiftSnapshot, shiftTimestamp,
@@ -15,7 +16,7 @@ const formatMoney = (value?: number | null) => Number.isFinite(value)
   ? `${new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 }).format(value!)} ₽` : "—";
 const formatNumber = (value?: number | null) => Number.isFinite(value)
   ? new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 3 }).format(value!) : "—";
-const venueClock = new Intl.DateTimeFormat("ru-RU", { timeZone: "Europe/Moscow", hour: "2-digit", minute: "2-digit" });
+const formatClock = (ms: number) => formatDisplayTime(new Date(ms));
 const modeLabels: Record<ShiftMode, string> = { open: "Открытые", closed: "Закрытые" };
 const stateLabels: Record<string, string> = {
   waiting: "Ожидаем обновление", error: "Не удалось обновить", unconfigured: "Источник не настроен",
@@ -132,7 +133,7 @@ function VenueCard({ payload, venue, active, historical, onClick }: {
             {lastKnown
               ? <time dateTime={lastKnown.asOf}>Последние данные · {shiftTimestamp(lastKnown.asOf, true)} МСК</time>
               : <>
-                {showTime && <time dateTime={snapshot?.asOf} title={`${shiftTimestamp(snapshot?.asOf)} МСК`}>{historical ? `Последние данные · ${shiftTimestamp(snapshot?.asOf, true)} МСК` : venueClock.format(timestamp)}</time>}
+                {showTime && <time dateTime={snapshot?.asOf} title={shiftTimestamp(snapshot?.asOf)}>{historical ? `Последние данные · ${shiftTimestamp(snapshot?.asOf, true)}` : formatClock(timestamp)}</time>}
                 {status ? <span>{status}</span> : !showTime && "Время неизвестно"}
               </>}
           </small>
