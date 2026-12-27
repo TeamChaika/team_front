@@ -197,6 +197,7 @@ async function request(
       }),
     );
   if (!r.ok) {
+    if (r.status === 401 || r.status === 403) clearDataCache();
     const body = await r.json().catch(() => ({}));
     if (r.status === 403 && body.detail?.code === "password_change_required")
       passwordRequired(true);

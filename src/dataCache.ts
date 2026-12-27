@@ -10,6 +10,13 @@ type CacheEntry = {
 const entries = new Map<string, CacheEntry>();
 const inflight = new Map<string, Promise<unknown>>();
 
+export function reportCacheKey(scope: string | null, path: string | null, version?: string) {
+  // Keep mutable ledgers, customer details and permissions out of the report cache.
+  if (!scope || !path || !/^\/(overview|sales|charts|purchase-prices|balances)(?:[/?]|$)/.test(path))
+    return null;
+  return JSON.stringify([scope, version, path]);
+}
+
 export function getCachedData<T>(
   key: string,
   now = Date.now(),
@@ -56,7 +63,8 @@ export function deduplicatedDataFetch<T>(
   }
   const request = fetcher().then(
     (result) => {
-      setCachedData(key, result);
+      // Logging out, changing access or forcing a reload supersedes this read.
+      if (inflight.get(key) === tracked) setCachedData(key, result);
       return result;
     },
   );

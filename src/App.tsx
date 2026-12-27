@@ -12,6 +12,8 @@ import {
 import { getDashboardRuntime, tenantSections } from "./dashboardRuntime";
 import {
   useEffect,
+  useId,
+  type PropsWithChildren,
   useState,
   createContext,
   useContext,
@@ -77,6 +79,7 @@ import {
   type Meta,
 } from "./api";
 import { clearDataCache } from "./dataCache";
+import { DataCacheScope } from "./useData";
 import { CommandPalette } from "./CommandPalette";
 import {
   groupSections,
@@ -364,6 +367,11 @@ export default function App({ tenant }: { tenant?: TenantDashboardOptions }) {
   if (!tenant && location.pathname === "/reset-password")
     return <ResetPassword />;
   return <WorkspaceApp tenant={tenant} />;
+}
+
+function SessionDataCache({ children }: PropsWithChildren) {
+  const id = useId();
+  return <DataCacheScope.Provider value={id}>{children}</DataCacheScope.Provider>;
 }
 
 function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
@@ -859,6 +867,11 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
     return p.toString();
   };
   return (
+    <SessionDataCache key={JSON.stringify([
+      tenant?.companyId, meta.user.id, meta.user.role, meta.user.all_departments,
+      meta.sections, meta.departments.map((item) => item.id),
+      meta.warehouse_scope, meta.profit_loss_access, meta.can_manage,
+    ])}>
     <WorkspaceContext.Provider
       value={{
         meta: archiveScope ? { ...meta, departments: scope.venues } : meta,
@@ -1546,5 +1559,6 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
         </AssistantProvider>
       </DocumentDataProvider>
     </WorkspaceContext.Provider>
+    </SessionDataCache>
   );
 }
