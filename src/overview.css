@@ -209,7 +209,7 @@
   padding: 8px 5px;
 }
 .is-overview .date-filter label,
-.is-overview .reset-date {
+.is-overview .filterbar > .reset-date {
   display: none;
 }
 #overview-toolbar {

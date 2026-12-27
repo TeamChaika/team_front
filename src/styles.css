@@ -1060,7 +1060,7 @@ pre {
     padding: 16px;
   }
   .date-filter label,
-  .reset-date {
+  .filterbar > .reset-date {
     display: none;
   }
   .login-art {
@@ -1641,6 +1641,15 @@ body:has(.tenant-owner-banner) .tenant-dashboard .sidebar {
   align-items: center;
   gap: 2px;
   flex-wrap: wrap;
+}
+.period-presets .reset-date {
+  min-height: 32px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.period-presets .reset-date:hover,
+.period-presets .reset-date:focus-visible {
+  color: var(--accent);
 }
 
 /* Command palette */

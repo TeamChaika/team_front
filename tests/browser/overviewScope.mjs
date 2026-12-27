@@ -172,6 +172,15 @@ export async function verifyOverviewScope(context) {
     });
     await cards.first().waitFor();
     await verifyAssistantLauncher(page);
+    const preset = page.getByRole("button", { name: "Вчера", exact: true });
+    const originalViewport = page.viewportSize();
+    for (const viewport of [originalViewport, { width: 390, height: 844 }]) {
+      await page.setViewportSize(viewport);
+      assert.ok(await preset.isVisible(), "Overview quick period is visible");
+      const bounds = await preset.boundingBox();
+      assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= viewport.width);
+    }
+    await page.setViewportSize(originalViewport);
     assert.deepEqual(await cards.allInnerTexts(), [
       "300 ₽",
       "80 ₽",
@@ -249,7 +258,9 @@ export async function verifyOverviewScope(context) {
     );
     // A real missing historical day still needs to explain an unavailable total.
     historyGap = yesterday;
-    await selectYesterday();
+    await preset.click();
+    assert.equal(new URL(page.url()).searchParams.get("start"), yesterday);
+    assert.equal(new URL(page.url()).searchParams.get("end"), yesterday);
     await page
       .locator(".overview-quality summary")
       .filter({ hasText: /0 из 1/ })
