@@ -802,8 +802,9 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
     const next = buildPeriodPreset(preset, periodAnchor);
     if (next) applyPeriod(next.start, next.end);
   }
+  const maxPeriodDate = meta.today;
   function applyStep(direction: -1 | 1) {
-    const next = shiftPeriod(start, end, direction, meta.today);
+    const next = shiftPeriod(start, end, direction, maxPeriodDate);
     if (next) applyPeriod(next.start, next.end);
   }
   const navGroups = groupSections(availableSections);
