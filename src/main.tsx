@@ -5,6 +5,9 @@ import { BrowserRouter } from "react-router-dom";
 import "@mantine/core/styles.css";
 import "./styles.css";
 import { dashboardTheme } from "./dashboardTheme";
+import { installChunkReloadHandler } from "./chunkRecovery";
+import { ErrorBoundary } from "./ErrorBoundary";
+import { setDisplayTimeZone } from "./displayTimeZone";
 import { dashboardHost, loadSharedTenantEntry } from "./sharedDashboardEntry";
 import { isTenantRecoveryPage } from "./tenantRecoveryRequest";
 import type { SaasEntry } from "./saasTenantApi";
@@ -54,7 +57,10 @@ function SharedDashboard() {
     );
     tenantEntryRequest
       .then((value) => {
-        if (live) setEntry(value);
+        if (live) {
+          if (value.surface === "tenant") setDisplayTimeZone(value.timezone);
+          setEntry(value);
+        }
       })
       .catch((reason) => {
         if (live) setError((reason as Error).message);
@@ -133,12 +139,15 @@ function SharedDashboard() {
     />
   );
 }
+installChunkReloadHandler();
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <MantineProvider theme={dashboardTheme} defaultColorScheme="dark">
-      <Suspense fallback={opening}>
-        <SharedDashboard />
-      </Suspense>
+      <ErrorBoundary scope="app">
+        <Suspense fallback={opening}>
+          <SharedDashboard />
+        </Suspense>
+      </ErrorBoundary>
     </MantineProvider>
   </React.StrictMode>,
 );

@@ -1,6 +1,13 @@
 import type { FeatureReadiness } from "./tenantFeatureReadiness";
 import { getDashboardRuntime } from "./dashboardRuntime";
 import { parseReportDate } from "./reportDate";
+import {
+  formatDisplayDate,
+  formatDisplayTime,
+  getDisplayTimeZone,
+  setDisplayTimeZone,
+} from "./displayTimeZone";
+export { getDisplayTimeZone, setDisplayTimeZone };
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -368,23 +375,6 @@ const moneyFormat = new Intl.NumberFormat("ru-RU", {
 const numberFormat = new Intl.NumberFormat("ru-RU", {
   maximumFractionDigits: 6,
 });
-const dateOptions: Intl.DateTimeFormatOptions = {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  timeZone: "Europe/Simferopol",
-};
-const dateFormat = new Intl.DateTimeFormat("ru-RU", dateOptions);
-const dateTimeFormat = new Intl.DateTimeFormat("ru-RU", {
-  ...dateOptions,
-  hour: "2-digit",
-  minute: "2-digit",
-});
-const timeFormat = new Intl.DateTimeFormat("ru-RU", {
-  timeZone: dateOptions.timeZone,
-  hour: "2-digit",
-  minute: "2-digit",
-});
 export const money = (v: unknown) =>
   v === null || v === undefined ? "—" : moneyFormat.format(Number(v));
 export const number = (v: unknown) =>
@@ -392,14 +382,14 @@ export const number = (v: unknown) =>
 export function reportTimeText(value?: string | null) {
   if (!value?.includes(":")) return null;
   const date = parseReportDate(value);
-  return Number.isNaN(date.getTime()) ? null : timeFormat.format(date);
+  return Number.isNaN(date.getTime()) ? null : formatDisplayTime(date);
 }
 export function dateText(v: unknown) {
   if (!v) return "—";
   const text = String(v);
   const d = parseReportDate(text);
   if (Number.isNaN(d.getTime())) return text;
-  return (text.includes(":") ? dateTimeFormat : dateFormat).format(d);
+  return formatDisplayDate(d, text.includes(":"));
 }
 export function csv(name: string, cols: Column[], rows: Row[], decimalKeys: readonly string[] = []) {
   const cell = (v: unknown, decimal = false) => {
