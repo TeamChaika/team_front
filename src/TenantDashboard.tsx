@@ -7,6 +7,7 @@ import {
   type DashboardRuntime,
 } from "./dashboardRuntime";
 import { dashboardTheme } from "./dashboardTheme";
+import { readColorScheme } from "./themePreference";
 import "@mantine/core/styles.css";
 import "./styles.css";
 
@@ -77,7 +78,10 @@ export default function TenantDashboard({
       </main>
     );
   return (
-    <MantineProvider theme={dashboardTheme} defaultColorScheme="dark">
+    <MantineProvider
+      theme={dashboardTheme}
+      defaultColorScheme={readColorScheme()}
+    >
       <BrowserRouter basename={basename}>
         <App tenant={tenant} />
       </BrowserRouter>

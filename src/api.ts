@@ -1,5 +1,6 @@
 import type { FeatureReadiness } from "./tenantFeatureReadiness";
 import { getDashboardRuntime } from "./dashboardRuntime";
+import { clearDataCache } from "./dataCache";
 import { parseReportDate } from "./reportDate";
 import {
   formatDisplayDate,
@@ -225,6 +226,14 @@ export async function api<T>(path: string, init: RequestInit = {}, retry = true)
     clearPasswordRequirement();
   if (path === "/profile/password" && response.ok)
     sessionChannel?.postMessage("password-updated");
+  const method = (init.method ?? "GET").toUpperCase();
+  if (
+    method !== "GET" &&
+    method !== "HEAD" &&
+    !path.startsWith("/indicators/") &&
+    !path.startsWith("/support/events")
+  )
+    clearDataCache();
   return result;
 }
 export async function apiBlob(
