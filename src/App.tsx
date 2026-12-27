@@ -26,6 +26,7 @@ import {
   Route,
   NavLink,
   useLocation,
+  useNavigate,
   Link,
   Navigate,
 } from "react-router-dom";
@@ -37,6 +38,7 @@ import {
   Loader,
   Avatar,
   Checkbox,
+  useMantineColorScheme,
 } from "@mantine/core";
 import {
   IconChartBar,
@@ -53,12 +55,18 @@ import {
   IconActivity,
   IconLogout,
   IconMenu2,
+  IconChevronLeft,
   IconChevronRight,
   IconArrowUpRight,
   IconBuildingStore,
   IconShieldCheck,
   IconUserCircle,
   IconClockHour4,
+  IconSearch,
+  IconSun,
+  IconMoon,
+  IconLayoutSidebarLeftCollapse,
+  IconLayoutSidebarLeftExpand,
 } from "@tabler/icons-react";
 import {
   announcePasswordRequired,
@@ -68,18 +76,45 @@ import {
   startSessionRenewal,
   type Meta,
 } from "./api";
+import { clearDataCache } from "./dataCache";
+import { CommandPalette } from "./CommandPalette";
 import {
-  SalesPage,
-  ResourcePage,
-  DetailPage,
-  StatusPage,
-  TopologyPage,
-} from "./pages";
+  groupSections,
+  readSidebarCollapsed,
+  writeSidebarCollapsed,
+} from "./navigationModel";
+import {
+  buildPeriodPreset,
+  isValidIsoDate,
+  parsePeriodFromSearch,
+  shiftPeriod,
+  type PeriodPreset,
+} from "./periodFilter";
+import { writeColorScheme } from "./themePreference";
+const loadPages = () => import("./pages");
+const SalesPage = lazy(() =>
+  loadPages().then((module) => ({ default: module.SalesPage })),
+);
+const ResourcePage = lazy(() =>
+  loadPages().then((module) => ({ default: module.ResourcePage })),
+);
+const DetailPage = lazy(() =>
+  loadPages().then((module) => ({ default: module.DetailPage })),
+);
+const StatusPage = lazy(() =>
+  loadPages().then((module) => ({ default: module.StatusPage })),
+);
+const TopologyPage = lazy(() =>
+  loadPages().then((module) => ({ default: module.TopologyPage })),
+);
 const BalancesPage = lazy(() =>
   import("./BalancesPage").then((module) => ({ default: module.BalancesPage })),
 );
 const ChartCatalog = lazy(() => import("./ChartCatalog"));
-import { Overview } from "./Overview";
+const loadOverview = () => import("./Overview");
+const Overview = lazy(() =>
+  loadOverview().then((module) => ({ default: module.Overview })),
+);
 import { KITCHEN_HEATMAP_PATH } from "./kitchenHeatmap";
 import { canViewShiftNow } from "./shiftNowModel";
 const KitchenHeatmapPage = lazy(() => import("./KitchenHeatmapPage"));
@@ -126,6 +161,33 @@ const CommercialInvoices = lazy(() =>
     default: module.CommercialInvoices,
   })),
 );
+const routePrefetchers: Record<string, () => Promise<unknown>> = {
+  "/": loadOverview,
+  "/indicators": () => import("./Indicators"),
+  "/sales": loadPages,
+  "/shift-now": () => import("./ShiftNowPage"),
+  "/profit-loss": () => import("./ProfitLoss"),
+  "/deposits": () => import("./DepositsPage"),
+  "/purchase-prices": () => import("./PurchasePrices"),
+  "/invoices": () => import("./CommercialInvoices"),
+  "/outgoing": () => import("./CommercialInvoices"),
+  "/transfers": () => import("./DocumentsPage"),
+  "/writeoffs": () => import("./DocumentsPage"),
+  "/charts": () => import("./ChartCatalog"),
+  "/balances": () => import("./BalancesPage"),
+  "/management": () => import("./ManagementPage"),
+  "/profile": () => import("./ProfilePage"),
+  "/status": loadPages,
+};
+const prefetchedRoutes = new Set<string>();
+function prefetchRoute(path: string) {
+  if (prefetchedRoutes.has(path)) return;
+  const loader = routePrefetchers[path] ?? loadPages;
+  prefetchedRoutes.add(path);
+  void loader().catch(() => {
+    prefetchedRoutes.delete(path);
+  });
+}
 export const sections = [
   { path: "/", title: "Обзор", icon: IconLayoutDashboard },
   { path: "/indicators", title: "Показатели", icon: IconActivity },
@@ -320,10 +382,15 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
   function setDepartments(ids: string[]) {
     setDepartmentSelection({ ids });
   }
-  const [start, setStart] = useState(""),
-    [end, setEnd] = useState(""),
-    [mobile, setMobile] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
+  const { colorScheme, setColorScheme } = useMantineColorScheme();
+  const initialPeriod = parsePeriodFromSearch(location.search);
+  const [start, setStart] = useState(initialPeriod?.start ?? ""),
+    [end, setEnd] = useState(initialPeriod?.end ?? ""),
+    [mobile, setMobile] = useState(false),
+    [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed),
+    [paletteOpen, setPaletteOpen] = useState(false);
   const [includeArchived, setIncludeArchived] = useState(false);
   const overviewWorkspace = location.pathname === "/";
   const salesWorkspace = location.pathname === "/sales" || location.pathname === "/sales/";
@@ -426,6 +493,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
   useEffect(() => {
     const lost = () => {
       requestEpoch.current += 1;
+      clearDataCache();
       passwordRequiredRef.current = false;
       clearPasswordRequirement();
       setPasswordRequired(false);
@@ -435,6 +503,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
     };
     const required = () => {
       requestEpoch.current += 1;
+      clearDataCache();
       passwordRequiredRef.current = true;
       setPasswordRequired(true);
       setMeta(null);
@@ -503,7 +572,30 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
     setMobile(false);
     window.scrollTo(0, 0);
   }, [location.pathname]);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setPaletteOpen((open) => !open);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+  function toggleSidebarCollapse() {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      writeSidebarCollapsed(next);
+      return next;
+    });
+  }
+  function toggleColorScheme() {
+    const next = colorScheme === "light" ? "dark" : "light";
+    setColorScheme(next);
+    writeColorScheme(next);
+  }
   async function logout() {
+    clearDataCache();
     if (tenant) {
       await tenant.logout();
       return;
@@ -677,6 +769,51 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
     "/writeoffs",
     "/events",
   ].includes(location.pathname);
+  const periodAnchor =
+    (meta.live_sales_enabled ? meta.today : meta.sales_dates[0]) ??
+    meta.today ??
+    new Date().toISOString().slice(0, 10);
+  function syncPeriodUrl(nextStart: string, nextEnd: string) {
+    if (
+      !datesEnabled ||
+      !isValidIsoDate(nextStart) ||
+      !isValidIsoDate(nextEnd) ||
+      nextStart > nextEnd
+    )
+      return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("start") === nextStart && params.get("end") === nextEnd)
+      return;
+    params.set("start", nextStart);
+    params.set("end", nextEnd);
+    const nextQuery = params.toString();
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ""}${window.location.hash}`,
+    );
+  }
+  function applyPeriod(nextStart: string, nextEnd: string) {
+    setStart(nextStart);
+    setEnd(nextEnd);
+    syncPeriodUrl(nextStart, nextEnd);
+  }
+  function applyPreset(preset: PeriodPreset) {
+    const next = buildPeriodPreset(preset, periodAnchor);
+    if (next) applyPeriod(next.start, next.end);
+  }
+  function applyStep(direction: -1 | 1) {
+    const next = shiftPeriod(start, end, direction, meta.today);
+    if (next) applyPeriod(next.start, next.end);
+  }
+  const navGroups = groupSections(availableSections);
+  const paletteSections = navGroups.flatMap((group) =>
+    group.items.map((item) => ({
+      path: item.path,
+      title: item.title,
+      group: group.label,
+    })),
+  );
   const archivesHidden = scope.venues.length < meta.departments.length;
   const noActiveVenues = (
     <Alert>
@@ -746,10 +883,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
         start,
         end,
         query,
-        setPeriod: (from, to) => {
-          setStart(from);
-          setEnd(to);
-        },
+        setPeriod: (from, to) => applyPeriod(from, to),
       }}
     >
       <DocumentDataProvider
@@ -762,6 +896,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
             className={
               "app-shell" +
               (tenant ? " tenant-dashboard" : "") +
+              (sidebarCollapsed ? " sidebar-collapsed" : "") +
               (location.pathname === "/" ? " is-overview" : "") +
               (location.pathname === "/indicators" ? " is-indicators" : "")
             }
@@ -774,40 +909,71 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
               />
             )}
             <aside className={"sidebar " + (mobile ? "is-open" : "")}>
-              <Link to="/" className="brand-link">
-                {tenant ? (
-                  <div className="tenant-company-name">
-                    {tenant.companyName}
-                  </div>
-                ) : (
-                  <Brand />
-                )}
-              </Link>
+              <div className="sidebar-head">
+                <Link to="/" className="brand-link">
+                  {tenant ? (
+                    <div className="tenant-company-name">
+                      {tenant.companyName}
+                    </div>
+                  ) : (
+                    <Brand />
+                  )}
+                </Link>
+                <button
+                  type="button"
+                  className="sidebar-collapse-btn"
+                  onClick={toggleSidebarCollapse}
+                  title={sidebarCollapsed ? "Развернуть меню" : "Свернуть меню"}
+                  aria-label={
+                    sidebarCollapsed ? "Развернуть меню" : "Свернуть меню"
+                  }
+                >
+                  {sidebarCollapsed ? (
+                    <IconLayoutSidebarLeftExpand size={17} />
+                  ) : (
+                    <IconLayoutSidebarLeftCollapse size={17} />
+                  )}
+                </button>
+              </div>
               <div className="workspace-label">
                 <IconBuildingStore size={16} />{" "}
-                {tenant ? "Рестораны" : "Рестораны Chaika"}
+                <span>{tenant ? "Рестораны" : "Рестораны Chaika"}</span>
               </div>
-              <span className="nav-label">РАБОЧЕЕ ПРОСТРАНСТВО</span>
               <nav>
-                {availableSections.map((s) => (
-                  <NavLink
-                    key={s.path}
-                    to={s.path}
-                    end={s.path === "/"}
-                    className={({ isActive }) =>
-                      (isActive ? "active " : "") +
-                      (s.path === "/employees" ? "nav-bottom" : "")
-                    }
-                  >
-                    <s.icon size={18} stroke={1.6} />
-                    <span>{s.title}</span>
-                    {s.path === "/" && <IconChevronRight size={13} />}
-                  </NavLink>
+                {navGroups.map((group) => (
+                  <div key={group.id} className="nav-group">
+                    <span className="nav-group-label">{group.label}</span>
+                    {group.items.map((s) => (
+                      <NavLink
+                        key={s.path}
+                        to={s.path}
+                        end={s.path === "/"}
+                        title={sidebarCollapsed ? s.title : undefined}
+                        onMouseEnter={() => prefetchRoute(s.path)}
+                        onFocus={() => prefetchRoute(s.path)}
+                        className={({ isActive }) =>
+                          isActive ? "active" : ""
+                        }
+                      >
+                        <s.icon size={18} stroke={1.6} />
+                        <span>{s.title}</span>
+                        {s.path === "/" && (
+                          <IconChevronRight size={13} className="nav-arrow" />
+                        )}
+                      </NavLink>
+                    ))}
+                  </div>
                 ))}
               </nav>
               <div className="sidebar-footer">
                 {(!tenant || tenant.fullDashboard === true) && (
-                  <NavLink to="/profile" className="profile-nav-link">
+                  <NavLink
+                    to="/profile"
+                    className="profile-nav-link"
+                    title={sidebarCollapsed ? "Мой профиль" : undefined}
+                    onMouseEnter={() => prefetchRoute("/profile")}
+                    onFocus={() => prefetchRoute("/profile")}
+                  >
                     <IconUserCircle size={18} stroke={1.6} />
                     <span>Мой профиль</span>
                   </NavLink>
@@ -863,6 +1029,36 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                   <strong>{title}</strong>
                 </div>
                 <div className="topbar-actions">
+                  <button
+                    type="button"
+                    className="topbar-search-btn"
+                    onClick={() => setPaletteOpen(true)}
+                    title="Быстрый переход (Ctrl+K)"
+                    aria-label="Быстрый переход по разделам и ресторанам"
+                  >
+                    <IconSearch size={15} />
+                    <span>Поиск…</span>
+                    <kbd>Ctrl+K</kbd>
+                  </button>
+                  <button
+                    type="button"
+                    className="topbar-theme-btn"
+                    onClick={toggleColorScheme}
+                    title={
+                      colorScheme === "light" ? "Тёмная тема" : "Светлая тема"
+                    }
+                    aria-label={
+                      colorScheme === "light"
+                        ? "Включить тёмную тему"
+                        : "Включить светлую тему"
+                    }
+                  >
+                    {colorScheme === "light" ? (
+                      <IconMoon size={16} />
+                    ) : (
+                      <IconSun size={16} />
+                    )}
+                  </button>
                   <Support
                     key={
                       tenant
@@ -925,14 +1121,29 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                       <>
                         <div className="date-filter">
                           <label htmlFor="date-start">Период</label>
+                          {datesEnabled && (
+                            <button
+                              type="button"
+                              className="period-step-btn"
+                              onClick={() => applyStep(-1)}
+                              title="Предыдущий период"
+                              aria-label="Предыдущий период"
+                            >
+                              <IconChevronLeft size={14} />
+                            </button>
+                          )}
                           <input
                             id="date-start"
                             aria-label="Начало периода"
                             type="date"
                             disabled={!datesEnabled}
                             value={start}
-                            onChange={(e) => setStart(e.currentTarget.value)}
-                            onInput={(e) => setStart(e.currentTarget.value)}
+                            onChange={(e) =>
+                              applyPeriod(e.currentTarget.value, end)
+                            }
+                            onInput={(e) =>
+                              applyPeriod(e.currentTarget.value, end)
+                            }
                           />
                           <span>—</span>
                           <input
@@ -941,19 +1152,64 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                             disabled={!datesEnabled}
                             min={start}
                             value={end}
-                            onChange={(e) => setEnd(e.currentTarget.value)}
-                            onInput={(e) => setEnd(e.currentTarget.value)}
+                            onChange={(e) =>
+                              applyPeriod(start, e.currentTarget.value)
+                            }
+                            onInput={(e) =>
+                              applyPeriod(start, e.currentTarget.value)
+                            }
                           />
+                          {datesEnabled && (
+                            <button
+                              type="button"
+                              className="period-step-btn"
+                              disabled={Boolean(meta.today && end >= meta.today)}
+                              onClick={() => applyStep(1)}
+                              title="Следующий период"
+                              aria-label="Следующий период"
+                            >
+                              <IconChevronRight size={14} />
+                            </button>
+                          )}
                         </div>
+                        {datesEnabled && (
+                          <div className="period-presets" role="group" aria-label="Быстрые периоды">
+                            <button
+                              type="button"
+                              className="reset-date"
+                              onClick={() => applyPreset("yesterday")}
+                            >
+                              Вчера
+                            </button>
+                            <button
+                              type="button"
+                              className="reset-date"
+                              onClick={() => applyPreset("last7")}
+                            >
+                              7 дней
+                            </button>
+                            <button
+                              type="button"
+                              className="reset-date"
+                              onClick={() => applyPreset("thisMonth")}
+                            >
+                              Месяц
+                            </button>
+                            <button
+                              type="button"
+                              className="reset-date"
+                              onClick={() => applyPreset("prevMonth")}
+                            >
+                              Прошлый
+                            </button>
+                          </div>
+                        )}
                         {meta.sales_dates.length > 0 && (
                           <button
                             className="reset-date"
                             onClick={() => {
                               const d = meta.sales_dates[0];
-                              if (d) {
-                                setStart(d);
-                                setEnd(d);
-                              }
+                              if (d) applyPeriod(d, d);
                             }}
                           >
                             Последний день OLAP
@@ -965,10 +1221,8 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                             <button
                               className="reset-date"
                               onClick={() => {
-                                if (meta.today) {
-                                  setStart(meta.today);
-                                  setEnd(meta.today);
-                                }
+                                if (meta.today)
+                                  applyPeriod(meta.today, meta.today);
                               }}
                             >
                               Сегодня · iiko
@@ -1270,6 +1524,16 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                 </footer>
               )}
             </div>
+            <CommandPalette
+              opened={paletteOpen}
+              onClose={() => setPaletteOpen(false)}
+              sections={paletteSections}
+              restaurants={scope.venues}
+              onNavigate={(path) => navigate(path)}
+              onSelectRestaurant={(id) =>
+                setDepartments(venueScope(scope.venues, id ? [id] : [], true).selected)
+              }
+            />
           </div>
         </AssistantProvider>
       </DocumentDataProvider>

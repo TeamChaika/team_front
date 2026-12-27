@@ -1480,3 +1480,263 @@ body:has(.tenant-owner-banner) .tenant-dashboard .sidebar {
   .topbar-actions { margin-left: auto; }
   .support-trigger { font-size: 12px; }
 }
+
+/* Grouped & collapsible sidebar navigation */
+.sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sidebar-collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.sidebar-collapse-btn:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+.nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 12px;
+}
+.nav-group-label {
+  font-size: 9px;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: #687d99;
+  padding: 4px 12px 2px;
+}
+@media (max-width: 960px) {
+  .sidebar-collapse-btn {
+    display: none;
+  }
+}
+@media (min-width: 961px) {
+  .app-shell .sidebar {
+    transition: width 160ms ease;
+  }
+  .app-shell .main-area {
+    transition: margin-left 160ms ease;
+  }
+  .app-shell.sidebar-collapsed .sidebar {
+    width: 72px;
+    padding: 20px 10px 0;
+  }
+  .app-shell.sidebar-collapsed .main-area {
+    margin-left: 72px;
+  }
+  .app-shell.sidebar-collapsed .sidebar-head {
+    flex-direction: column;
+    gap: 10px;
+  }
+  .app-shell.sidebar-collapsed .brand > div,
+  .app-shell.sidebar-collapsed .tenant-company-name,
+  .app-shell.sidebar-collapsed .workspace-label > span,
+  .app-shell.sidebar-collapsed .nav-group-label,
+  .app-shell.sidebar-collapsed .sidebar nav a > span,
+  .app-shell.sidebar-collapsed .nav-arrow,
+  .app-shell.sidebar-collapsed .profile-nav-link > span,
+  .app-shell.sidebar-collapsed .connection,
+  .app-shell.sidebar-collapsed .user-card-profile > span {
+    display: none;
+  }
+  .app-shell.sidebar-collapsed .brand-link {
+    padding: 0;
+  }
+  .app-shell.sidebar-collapsed .workspace-label {
+    justify-content: center;
+    margin: 14px 0;
+    padding: 10px;
+  }
+  .app-shell.sidebar-collapsed .sidebar nav a,
+  .app-shell.sidebar-collapsed .profile-nav-link {
+    justify-content: center;
+    padding: 11px 0;
+  }
+  .app-shell.sidebar-collapsed .user-card {
+    flex-direction: column;
+    padding: 12px 0;
+  }
+}
+
+/* Topbar search & theme buttons */
+.topbar-search-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 12px;
+}
+.topbar-search-btn:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.topbar-search-btn kbd {
+  font-family: inherit;
+  font-size: 10px;
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--muted);
+}
+.topbar-theme-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--muted);
+}
+.topbar-theme-btn:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+@media (max-width: 720px) {
+  .topbar-search-btn > span,
+  .topbar-search-btn kbd {
+    display: none;
+  }
+}
+
+/* Period presets & stepping */
+.period-step-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--muted);
+}
+.period-step-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.period-step-btn:disabled {
+  opacity: 0.4;
+}
+.period-presets {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-wrap: wrap;
+}
+
+/* Command palette */
+.command-palette {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.command-palette-list {
+  max-height: 340px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.command-palette-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  font-size: 13px;
+}
+.command-palette-item.is-active,
+.command-palette-item:hover {
+  background: rgba(62, 198, 230, 0.12);
+  border-color: rgba(62, 198, 230, 0.35);
+}
+.command-palette-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.command-palette-sub {
+  font-size: 11px;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.command-palette-empty {
+  padding: 16px 8px;
+  text-align: center;
+}
+
+/* Light color scheme for dashboard shell */
+:root[data-mantine-color-scheme="light"] {
+  color-scheme: light;
+  --bg: #f4f7fb;
+  --panel: #ffffff;
+  --border: #d8e1ec;
+  --muted: #5a6b82;
+  --text: #162233;
+  --accent: #0b89a6;
+}
+:root[data-mantine-color-scheme="light"] .strong {
+  color: #0e1929;
+}
+:root[data-mantine-color-scheme="light"] .sidebar,
+:root[data-mantine-color-scheme="light"] .topbar,
+:root[data-mantine-color-scheme="light"] .filterbar {
+  background: #ffffff;
+}
+:root[data-mantine-color-scheme="light"] .workspace-label,
+:root[data-mantine-color-scheme="light"] .restaurant-picker-trigger,
+:root[data-mantine-color-scheme="light"] .date-filter input,
+:root[data-mantine-color-scheme="light"] .data-notice {
+  background: #f6f9fc;
+  border-color: #cfdbe8;
+  color: #1e2d40;
+}
+:root[data-mantine-color-scheme="light"] .sidebar nav a,
+:root[data-mantine-color-scheme="light"] .profile-nav-link {
+  color: #41556e;
+}
+:root[data-mantine-color-scheme="light"] .sidebar nav a:hover {
+  background: #eef4fa;
+  color: #0f1e30;
+}
+:root[data-mantine-color-scheme="light"] .sidebar nav a.active,
+:root[data-mantine-color-scheme="light"] .profile-nav-link.active {
+  background: #e3f5fa;
+  color: #08718a;
+  border-color: #b4e2ee;
+}
+:root[data-mantine-color-scheme="light"] .kpi-card {
+  background: linear-gradient(140deg, #ffffff, #f7fafd);
+}
+:root[data-mantine-color-scheme="light"] .breadcrumb strong {
+  color: #162233;
+}
