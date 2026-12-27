@@ -91,6 +91,7 @@ const PurchasePrices = lazy(() =>
 );
 import { AssistantProvider } from "./AssistantContext";
 import { AssistantLayout, AssistantToggle } from "./AssistantRail";
+import { ErrorBoundary } from "./ErrorBoundary";
 import { RestaurantPicker } from "./RestaurantPicker";
 import { purchasePriceFilters } from "./purchasePriceReport";
 const Indicators = lazy(() =>
@@ -1038,8 +1039,9 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                           : "Доступ к разделам пока не назначен. Обратитесь к администратору."}
                     </Alert>
                   ) : (
-                    <Suspense fallback={<Loader />}>
-                      <Routes>
+                    <ErrorBoundary key={location.pathname} scope="section">
+                      <Suspense fallback={<Loader />}>
+                        <Routes>
                         <Route
                           path="/profile"
                           element={
@@ -1261,8 +1263,9 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                             </div>
                           }
                         />
-                      </Routes>
-                    </Suspense>
+                        </Routes>
+                      </Suspense>
+                    </ErrorBoundary>
                   )}
                 </main>
               </ContentLayout>
