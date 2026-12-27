@@ -2,6 +2,9 @@ import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { MantineProvider } from "@mantine/core";
 import { dashboardTheme } from "./dashboardTheme";
+import { installChunkReloadHandler } from "./chunkRecovery";
+import { ErrorBoundary } from "./ErrorBoundary";
+import { setDisplayTimeZone } from "./displayTimeZone";
 import "@mantine/core/styles.css";
 import "./styles.css";
 import SaasAdmin from "./SaasAdmin";
@@ -28,8 +31,8 @@ function SaasEntryPage() {
     contextRequest ??= loadSaasContext("", true);
     contextRequest
       .then((context) => {
-        if (live)
-          setEntry(
+        if (live) {
+          const resolved =
             context.surface === "platform"
               ? resolveSaasEntry(context, window.location.pathname)
               : resolveSharedTenantEntry(
@@ -37,8 +40,11 @@ function SaasEntryPage() {
                   context,
                   window.location.pathname,
                   window.location.search,
-                ),
-          );
+                );
+          if (resolved.surface === "tenant")
+            setDisplayTimeZone(resolved.timezone);
+          setEntry(resolved);
+        }
       })
       .catch((reason: unknown) => {
         if (live)
@@ -117,8 +123,11 @@ function SaasEntryPage() {
     />
   );
 }
+installChunkReloadHandler();
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <SaasEntryPage />
+    <ErrorBoundary scope="app">
+      <SaasEntryPage />
+    </ErrorBoundary>
   </React.StrictMode>,
 );
