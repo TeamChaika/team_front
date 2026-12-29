@@ -29,6 +29,8 @@ import {
 } from "./accountPasswordReset";
 import { OperationSettings } from "./OperationSettings";
 import { ReportDeliverySettings } from "./ReportDeliverySettings";
+import { AnomalyAlertsSettings } from "./AnomalyAlertsSettings";
+import { MonthlyPlansSettings } from "./MonthlyPlansSettings";
 import { DocumentAccess } from "./DocumentAccess";
 import { CompanyIntegrations } from "./CompanyIntegrations";
 import { CommercialInvoiceAccess } from "./CommercialInvoiceAccess";
@@ -837,7 +839,10 @@ export function ManagementPage({
   const linkedTab =
     !setupOnly &&
     ((purchaseDigestEnabled && requestedTab === "purchase-digest") ||
-      (lowMarkupReportsEnabled && requestedTab === "low-markup-reports") ||
+      (lowMarkupReportsEnabled &&
+        (requestedTab === "low-markup-reports" ||
+          requestedTab === "anomaly-alerts")) ||
+      requestedTab === "plans" ||
       (expenseCatalogEnabled && requestedTab === "expense-catalogs"))
       ? requestedTab
       : null;
@@ -946,7 +951,11 @@ export function ManagementPage({
           onChange={(tab) => {
             if (!tab) return;
             const link =
-              tab === "purchase-digest" || tab === "low-markup-reports" || tab === "expense-catalogs"
+              tab === "purchase-digest" ||
+              tab === "low-markup-reports" ||
+              tab === "anomaly-alerts" ||
+              tab === "plans" ||
+              tab === "expense-catalogs"
                 ? tab
                 : null;
             setActiveTab(link ? null : tab);
@@ -993,10 +1002,24 @@ export function ManagementPage({
             {lowMarkupReportsEnabled && !setupOnly && (
               <Tabs.Tab value="low-markup-reports">Отчёты по наценкам</Tabs.Tab>
             )}
+            {lowMarkupReportsEnabled && !setupOnly && (
+              <Tabs.Tab value="anomaly-alerts">Алерты Telegram</Tabs.Tab>
+            )}
+            {!setupOnly && <Tabs.Tab value="plans">Планы (План/Факт)</Tabs.Tab>}
             {expenseCatalogEnabled && !setupOnly && (
               <Tabs.Tab value="expense-catalogs">Справочники расходов</Tabs.Tab>
             )}
           </Tabs.List>
+          {lowMarkupReportsEnabled && !setupOnly && (
+            <Tabs.Panel value="anomaly-alerts" pt="lg">
+              <AnomalyAlertsSettings />
+            </Tabs.Panel>
+          )}
+          {!setupOnly && (
+            <Tabs.Panel value="plans" pt="lg">
+              <MonthlyPlansSettings />
+            </Tabs.Panel>
+          )}
           {expenseCatalogEnabled && !setupOnly && (
             <Tabs.Panel value="expense-catalogs" pt="lg">
               <ExpenseCatalog />

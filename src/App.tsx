@@ -115,6 +115,7 @@ const loadOverview = () => import("./Overview");
 const Overview = lazy(() =>
   loadOverview().then((module) => ({ default: module.Overview })),
 );
+const MenuEngineeringPage = lazy(() => import("./MenuEngineeringPage"));
 import { KITCHEN_HEATMAP_PATH } from "./kitchenHeatmap";
 import { canViewShiftNow } from "./shiftNowModel";
 const KitchenHeatmapPage = lazy(() => import("./KitchenHeatmapPage"));
@@ -165,6 +166,7 @@ const routePrefetchers: Record<string, () => Promise<unknown>> = {
   "/": loadOverview,
   "/indicators": () => import("./Indicators"),
   "/sales": loadPages,
+  "/menu-engineering": () => import("./MenuEngineeringPage"),
   "/shift-now": () => import("./ShiftNowPage"),
   "/profit-loss": () => import("./ProfitLoss"),
   "/deposits": () => import("./DepositsPage"),
@@ -192,6 +194,7 @@ export const sections = [
   { path: "/", title: "Обзор", icon: IconLayoutDashboard },
   { path: "/indicators", title: "Показатели", icon: IconActivity },
   { path: "/sales", title: "Продажи", icon: IconChartBar },
+  { path: "/menu-engineering", title: "Анализ меню ABC/XYZ", icon: IconChefHat },
   { path: "/shift-now", title: "Смена сейчас", icon: IconClockHour4 },
   { path: "/profit-loss", title: "Прибыли и убытки", icon: IconReportMoney },
   { path: "/deposits", title: "Депозиты", icon: IconReceipt },
@@ -719,11 +722,13 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
     tenant?.setupOnly
       ? s.path === "/management" &&
         (tenant.ownerSetupAvailable || meta.can_manage || canManageIntegrations)
-      : s.path === "/shift-now"
-        ? shiftNowAllowed
-        : s.path === "/management"
-        ? managementAvailable
-        : allowed.includes(s.path.slice(1) || "overview"),
+      : s.path === "/menu-engineering"
+        ? !tenant && allowed.includes("sales")
+        : s.path === "/shift-now"
+          ? shiftNowAllowed
+          : s.path === "/management"
+            ? managementAvailable
+            : allowed.includes(s.path.slice(1) || "overview"),
   );
   const currentSection =
     location.pathname === "/" ? "overview" : location.pathname.split("/")[1];
@@ -736,16 +741,20 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
     : currentSection === "profile"
       ? (!tenant || tenant.fullDashboard === true) &&
         tenantSectionReady(featureReadiness, "profile")
-      : currentSection === "shift-now"
-        ? shiftNowAllowed
-        : currentSection === "management"
-        ? managementAvailable
-        : allowed.includes(currentSection);
+      : currentSection === "menu-engineering"
+        ? !tenant && allowed.includes("sales")
+        : currentSection === "shift-now"
+          ? shiftNowAllowed
+          : currentSection === "management"
+            ? managementAvailable
+            : allowed.includes(currentSection);
   if (!currentAllowed && availableSections.length)
     return <Navigate to={availableSections[0].path} replace />;
   const canAssistant =
     (!tenant || tenant.fullDashboard === true) &&
-    allowed.includes("purchase-prices") &&
+    ["purchase-prices", "overview", "sales", "writeoffs", "balances"].some((sec) =>
+      allowed.includes(sec),
+    ) &&
     !tenant?.preserveHistoryReads &&
     tenantFeatureAllowed(featureReadiness, "assistant.chat", "read") &&
     tenantFeatureAllowed(featureReadiness, "assistant.chat", "write") &&
@@ -762,6 +771,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
     new URLSearchParams(location.search).get("view") !== "analytics";
   const datesEnabled = salesWorkspace || [
     "/",
+    "/menu-engineering",
     "/cash-shifts",
     "/invoices",
     "/outgoing",
@@ -1373,6 +1383,10 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                             )
                           }
                         />
+                        <Route
+                          path="/menu-engineering"
+                          element={<MenuEngineeringPage />}
+                        />
                         <Route path="/shift-now" element={<ShiftNowPage />} />
                         <Route
                           path={KITCHEN_HEATMAP_PATH}
@@ -1449,6 +1463,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                               ![
                                 "/",
                                 "/sales",
+                                "/menu-engineering",
                                 "/shift-now",
                                 "/deposits",
                                 "/profit-loss",

@@ -1740,3 +1740,118 @@ body:has(.tenant-owner-banner) .tenant-dashboard .sidebar {
 :root[data-mantine-color-scheme="light"] .breadcrumb strong {
   color: #162233;
 }
+
+/* Action Center, Plan/Fact, Menu Engineering */
+.action-center {
+  margin-bottom: 20px;
+}
+.action-center-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.action-center-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+}
+.action-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  transition: border-color 140ms ease;
+}
+.action-card:hover {
+  border-color: var(--accent);
+}
+.action-card-warn {
+  border-color: rgba(250, 82, 82, 0.45);
+}
+.action-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 12px;
+}
+.action-card-top > :last-child {
+  margin-left: auto;
+}
+.action-card-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+}
+.action-card-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.action-card-list li > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.action-card-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: auto;
+  font-size: 11px;
+  color: var(--accent);
+}
+.plan-fact-body {
+  padding: 0 20px 18px;
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.plan-fact-main {
+  flex: 1 1 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.plan-fact-row,
+.plan-fact-sub {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.plan-fact-targets {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.plan-fact-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 110px;
+}
+.plan-fact-metric strong {
+  font-size: 16px;
+}
+.menu-quad-card {
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, transform 120ms ease;
+}
+.menu-quad-card:hover,
+.menu-quad-card.is-active {
+  border-color: var(--accent);
+}

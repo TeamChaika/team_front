@@ -8,6 +8,8 @@ import {
   getDisplayTimeZone,
   setDisplayTimeZone,
 } from "./displayTimeZone";
+import { downloadXlsx } from "./xlsxExport";
+export { downloadXlsx as xlsx };
 export { getDisplayTimeZone, setDisplayTimeZone };
 export class ApiError extends Error {
   constructor(
