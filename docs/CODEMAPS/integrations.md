@@ -8,6 +8,7 @@
 | Недельное влияние цены на блюда | [PurchaseImpact.tsx](../../src/PurchaseImpact.tsx): `GET /purchase-prices/impact` |
 | История помощника и вопросы | [PurchaseAssistant.tsx](../../src/PurchaseAssistant.tsx) запрашивает `/assistant/status` при открытии помощника, `/assistant/conversations` при первом раскрытии истории и `/assistant/conversations/:id` при выборе диалога. Отправка через `POST /assistant/messages` доступна независимо от загрузки истории. |
 | Панель помощника и источники | [AssistantContext.tsx](../../src/AssistantContext.tsx), [AssistantRail.tsx](../../src/AssistantRail.tsx) |
+| Настройки Timeweb | [TimewebSettings.tsx](../../src/TimewebSettings.tsx) читает и сохраняет `/management/integrations/timeweb` через `GET` и `POST`. В основной панели требуется владелец с `can_manage` и `can_manage_timeweb`. Передаются версия, Access ID и при замене ключ. Пустое поле оставляет сохранённый ключ в силе. При HTTP 409 нужно обновить форму. В URL и хранилища браузера ключ не записывается. |
 | Список, карточка и Excel депозитов | [DepositsPage.tsx](../../src/DepositsPage.tsx): `/deposits`, `/deposits/:id`, `/deposits/venues`, `/deposits/creation-venues`, `/deposits/permissions`, `/deposits/export` |
 | Создание депозита | [CreateDeposit.tsx](../../src/CreateDeposit.tsx): `POST /deposits`; [depositDates.ts](../../src/depositDates.ts) — дата по времени Крыма |
 | Аккаунты, заведения, терминалы | [ManagementPage.tsx](../../src/ManagementPage.tsx): `/management/accounts`, `/management/venues`, пути сохранения вложенных сущностей |

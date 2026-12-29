@@ -38,6 +38,7 @@
 | Ограничение всех данных выбранными складами | [ManagementPage.tsx](../src/ManagementPage.tsx), [App.tsx](../src/App.tsx), [api.ts](../src/api.ts); [границы](CODEMAPS/interface.md#ограничение-по-складам) |
 | Закупочные цены по складам, остатки в 09:00 МСК, история и недельное влияние | [PurchasePrices.tsx](../src/PurchasePrices.tsx), [WarehousePrices.tsx](../src/WarehousePrices.tsx), [purchaseInvoiceHistory.ts](../src/purchaseInvoiceHistory.ts), [purchasePriceChart.ts](../src/purchasePriceChart.ts), [purchasePriceReport.ts](../src/purchasePriceReport.ts), [PurchaseImpact.tsx](../src/PurchaseImpact.tsx), [контракт закупок](CODEMAPS/integrations.md) |
 | Помощник и его источники | [PurchaseAssistant.tsx](../src/PurchaseAssistant.tsx), [integrations.md](CODEMAPS/integrations.md) |
+| Управление → Интеграции → ИИ-помощник | [TimewebSettings.tsx](../src/TimewebSettings.tsx) и [timewebSettingsModel.ts](../src/timewebSettingsModel.ts). Основной Dashboard, владелец сети с `can_manage_timeweb`. Вкладка `/management?tab=integrations`. Настройки компаний по-прежнему открывает `CompanyIntegrations`. |
 | Остатки и поиск товара | [BalancesPage.tsx](../src/BalancesPage.tsx), [BalanceSearch.tsx](../src/BalanceSearch.tsx) |
 | Сотрудники iiko | [EmployeeEditor.tsx](../src/EmployeeEditor.tsx), [interface.md](CODEMAPS/interface.md) |
 | Депозиты и создание | [DepositsPage.tsx](../src/DepositsPage.tsx), [CreateDeposit.tsx](../src/CreateDeposit.tsx) |

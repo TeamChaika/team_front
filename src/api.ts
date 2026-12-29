@@ -297,6 +297,7 @@ export type Meta = {
   sections?: string[];
   can_manage?: boolean;
   can_manage_integrations?: boolean;
+  can_manage_timeweb?: boolean;
   modules?: ("iiko" | "deposits")[];
   today?: string;
   live_sales_enabled?: boolean;

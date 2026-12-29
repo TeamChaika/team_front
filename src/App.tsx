@@ -1373,6 +1373,10 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                                 !tenant && meta.can_manage === true && meta.low_markup_reports_enabled === true
                               }
                               integrationsEnabled={canManageIntegrations}
+                              timewebEnabled={
+                                !tenant && meta.can_manage === true &&
+                                meta.user.role === "owner" && meta.can_manage_timeweb === true
+                              }
                               integrationsOnly={
                                 canManageIntegrations &&
                                 !meta.can_manage &&
