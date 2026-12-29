@@ -29,6 +29,8 @@ import {
 } from "./accountPasswordReset";
 import { OperationSettings } from "./OperationSettings";
 import { ReportDeliverySettings } from "./ReportDeliverySettings";
+import { AnomalyAlertsSettings } from "./AnomalyAlertsSettings";
+import { MonthlyPlansSettings } from "./MonthlyPlansSettings";
 import { DocumentAccess } from "./DocumentAccess";
 import { CompanyIntegrations } from "./CompanyIntegrations";
 import { CommercialInvoiceAccess } from "./CommercialInvoiceAccess";
@@ -816,6 +818,8 @@ export function ManagementPage({
   documentsEnabled,
   purchaseDigestEnabled = false,
   lowMarkupReportsEnabled = false,
+  anomalyAlertsEnabled = false,
+  plansEnabled = false,
   expenseCatalogEnabled = false,
   setupOnly = false,
   integrationsEnabled = false,
@@ -826,6 +830,8 @@ export function ManagementPage({
   documentsEnabled?: boolean;
   purchaseDigestEnabled?: boolean;
   lowMarkupReportsEnabled?: boolean;
+  anomalyAlertsEnabled?: boolean;
+  plansEnabled?: boolean;
   expenseCatalogEnabled?: boolean;
   setupOnly?: boolean;
   integrationsEnabled?: boolean;
@@ -838,6 +844,8 @@ export function ManagementPage({
     !setupOnly &&
     ((purchaseDigestEnabled && requestedTab === "purchase-digest") ||
       (lowMarkupReportsEnabled && requestedTab === "low-markup-reports") ||
+      (anomalyAlertsEnabled && requestedTab === "anomaly-alerts") ||
+      (plansEnabled && requestedTab === "plans") ||
       (expenseCatalogEnabled && requestedTab === "expense-catalogs"))
       ? requestedTab
       : null;
@@ -946,7 +954,11 @@ export function ManagementPage({
           onChange={(tab) => {
             if (!tab) return;
             const link =
-              tab === "purchase-digest" || tab === "low-markup-reports" || tab === "expense-catalogs"
+              tab === "purchase-digest" ||
+              tab === "low-markup-reports" ||
+              tab === "anomaly-alerts" ||
+              tab === "plans" ||
+              tab === "expense-catalogs"
                 ? tab
                 : null;
             setActiveTab(link ? null : tab);
@@ -955,6 +967,7 @@ export function ManagementPage({
                 const next = new URLSearchParams(current);
                 if (link) next.set("tab", link);
                 else next.delete("tab");
+                if (link !== "plans") next.delete("month");
                 return next;
               }, { replace: true });
             }
@@ -993,10 +1006,24 @@ export function ManagementPage({
             {lowMarkupReportsEnabled && !setupOnly && (
               <Tabs.Tab value="low-markup-reports">Отчёты по наценкам</Tabs.Tab>
             )}
+            {anomalyAlertsEnabled && !setupOnly && (
+              <Tabs.Tab value="anomaly-alerts">Алерты Telegram</Tabs.Tab>
+            )}
+            {plansEnabled && !setupOnly && <Tabs.Tab value="plans">Планы (План/Факт)</Tabs.Tab>}
             {expenseCatalogEnabled && !setupOnly && (
               <Tabs.Tab value="expense-catalogs">Справочники расходов</Tabs.Tab>
             )}
           </Tabs.List>
+          {anomalyAlertsEnabled && !setupOnly && (
+            <Tabs.Panel value="anomaly-alerts" pt="lg">
+              <AnomalyAlertsSettings />
+            </Tabs.Panel>
+          )}
+          {plansEnabled && !setupOnly && (
+            <Tabs.Panel value="plans" pt="lg">
+              <MonthlyPlansSettings />
+            </Tabs.Panel>
+          )}
           {expenseCatalogEnabled && !setupOnly && (
             <Tabs.Panel value="expense-catalogs" pt="lg">
               <ExpenseCatalog />

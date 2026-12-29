@@ -104,15 +104,19 @@ export async function verifySalesScopes(page) {
   ]);
   const [dl] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("button", { name: "CSV" }).click(),
+    page.getByRole("button", { name: "Excel", exact: true }).click(),
   ]);
   const stream = await dl.createReadStream();
-  let csv = "";
-  stream.setEncoding("utf8");
-  for await (const chunk of stream) csv += chunk;
-  assert.match(csv, /Север/);
-  assert.match(csv, /Юг/);
-  assert.doesNotMatch(csv, /Запад/);
+  assert.match(dl.suggestedFilename(), /\.xlsx$/);
+  const chunks = [];
+  for await (const chunk of stream) chunks.push(chunk);
+  // The local XLSX writer stores the worksheet as an uncompressed ZIP member.
+  const workbook = Buffer.concat(chunks).toString("utf8");
+  assert.match(workbook, /^PK\x03\x04/);
+  assert.match(workbook, /Север/);
+  assert.match(workbook, /Юг/);
+  assert.doesNotMatch(workbook, /Запад/);
+  assert.match(workbook, /<c r="C2" t="n"><v>150<\/v>/);
 
   await rows.getByRole("link", { name: "Север" }).click();
   const detail = page.getByRole("dialog");

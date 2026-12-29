@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ActionIcon, Button, Select, Textarea } from "@mantine/core";
+import { ActionIcon, Button, SegmentedControl, Select, Textarea } from "@mantine/core";
 import { Link } from "react-router-dom";
 import {
   IconSparkles,
@@ -14,25 +14,8 @@ import { useData } from "./useData";
 import { useWorkspace } from "./App";
 import "./purchase-assistant.css";
 
-export type AssistantSelection = {
-  product_id: string;
-  unit_id: string;
-  linked: boolean;
-  kind?: string;
-};
-export type AssistantContext = {
-  product: AssistantSelection | null;
-  kind: string;
-  exclude_household: boolean;
-  recent_only: boolean;
-  recent_period?: "month";
-};
-export type AssistantSource = {
-  kind: "invoice" | "history" | "impact";
-  label: string;
-  href?: string;
-  selection?: AssistantSelection;
-};
+import { messageContext, sourceAllowed, type AssistantContext, type AssistantSource } from "./assistantModel";
+export type { AssistantContext, AssistantSource } from "./assistantModel";
 type Turn = {
   id: string;
   question: string;
@@ -66,9 +49,7 @@ export function PurchaseAssistant({
   onSource: (source: AssistantSource) => void;
 }) {
   const workspace = useWorkspace();
-  const canOpenInvoices =
-    (!workspace.meta.sections || workspace.meta.sections.includes("invoices")) &&
-    !workspace.meta.warehouse_capabilities?.unsupported_sections.includes("invoices");
+  const { allowedSections, reports } = workspace;
   const [status, setStatus] = useState<Status | null>(null);
   const [chat, setChat] = useState<Chat | null>(null);
   const [question, setQuestion] = useState("");
@@ -77,6 +58,10 @@ export function PurchaseAssistant({
   const [loading, setLoading] = useState(true);
   const [reload, setReload] = useState(0);
   const [loadingChat, setLoadingChat] = useState(false);
+  const [mode, setMode] = useState<"purchases" | "analytics">(
+    context.product || !reports.analyticsAssistant ? "purchases" : (context.mode ?? "analytics"),
+  );
+  const currentContext = messageContext(context, chat?.context ?? null, mode, reports);
   const controller = useRef<AbortController | null>(null);
   const messages = useRef<HTMLDivElement>(null);
   const [showHistory, setShowHistory] = useState(false);
@@ -150,7 +135,7 @@ export function PurchaseAssistant({
           question: text,
           request_id: crypto.randomUUID(),
           conversation_id: chat?.id ?? null,
-          context: chat?.context ?? context,
+          context: currentContext,
         }),
       });
       setChat(result);
@@ -165,17 +150,27 @@ export function PurchaseAssistant({
       if (!abort.signal.aborted) setPending("");
     }
   }
-  const suggestions = (chat?.context ?? context).product
+  const activeMode = currentContext.mode ?? "purchases";
+  const suggestions = currentContext.product
     ? [
         "Объясни изменение цены этого товара",
         "На какие блюда и затраты за неделю это влияет?",
         "Покажи последние поступления и среднюю цену",
       ]
-    : [
-        "Какие товары сильнее всего подорожали?",
-        "У каких товаров наибольший рост затрат за неделю?",
-        "Найди мясо бедро куриное",
-      ];
+    : activeMode === "analytics"
+      ? [
+          ...(allowedSections.includes("overview") || allowedSections.includes("sales")
+            ? ["Как изменилась выручка за последние 7 дней?"] : []),
+          ...(reports.menuEngineering ? ["Какие блюда попали в аутсайдеры по марже?"] : []),
+          ...(allowedSections.includes("balances") ? ["Есть ли отрицательные остатки на складах?"] : []),
+          ...(allowedSections.includes("writeoffs") ? ["Какие списания были за последние 7 дней?"] : []),
+          ...(reports.purchaseAssistant ? ["Какие товары сильнее всего подорожали?"] : []),
+        ]
+      : [
+          "Какие товары сильнее всего подорожали?",
+          "У каких товаров наибольший рост затрат за неделю?",
+          "Найди мясо бедро куриное",
+        ];
   return (
     <div className="assistant-card">
       <header className="assistant-header">
@@ -185,7 +180,11 @@ export function PurchaseAssistant({
           </span>
           <div>
             <h2>ИИ-ассистент</h2>
-            <span>Помощник по закупкам</span>
+            <span>
+              {activeMode === "analytics"
+                ? "Аналитика бизнеса"
+                : "Помощник по закупкам"}
+            </span>
           </div>
         </div>
         <div className="assistant-header-actions">
@@ -232,9 +231,23 @@ export function PurchaseAssistant({
       </header>
       <div className="assistant-context">
         <span className="assistant-scope-dot" />
-        {chat
-          ? "Контекст выбранного диалога"
-          : (productName ?? "Вся доступная сеть")}
+        <span style={{ flex: 1 }}>
+          {chat
+            ? "Контекст выбранного диалога"
+            : (productName ?? "Вся доступная сеть")}
+        </span>
+        {!chat && !context.product && reports.analyticsAssistant && reports.purchaseAssistant && (
+          <SegmentedControl
+            size="xs"
+            disabled={!!pending || loadingChat}
+            value={mode}
+            onChange={(value) => setMode(value as "purchases" | "analytics")}
+            data={[
+              { value: "analytics", label: "Весь бизнес" },
+              { value: "purchases", label: "Закупки" },
+            ]}
+          />
+        )}
       </div>
       {showHistory && (
         <div id="assistant-history" className="assistant-history">
@@ -276,13 +289,22 @@ export function PurchaseAssistant({
             <span className="assistant-welcome-symbol">
               <IconSparkles size={24} />
             </span>
-            <h3>Привет! Давай разберёмся в закупках.</h3>
-            <p>Помогу понять, что изменилось и на какие блюда это влияет.</p>
-            <ul>
-              <li>Найти товары, которые подорожали</li>
-              <li>Сравнить последние поступления</li>
-              <li>Оценить изменение затрат за неделю</li>
-            </ul>
+            {activeMode === "analytics" ? (
+              <>
+                <h3>Что проверить в отчётах?</h3>
+                <p>Укажите период в вопросе или выберите подсказку ниже.</p>
+              </>
+            ) : (
+              <>
+                <h3>Привет! Давай разберёмся в закупках.</h3>
+                <p>Помогу понять, что изменилось и на какие блюда это влияет.</p>
+                <ul>
+                  <li>Найти товары, которые подорожали</li>
+                  <li>Сравнить последние поступления</li>
+                  <li>Оценить изменение затрат за неделю</li>
+                </ul>
+              </>
+            )}
           </div>
         )}
         {chat?.turns.map((turn) => (
@@ -301,14 +323,12 @@ export function PurchaseAssistant({
                   <summary>Источники · {turn.sources.length}</summary>
                   <div>
                     {turn.sources.map((source, index) =>
-                      source.kind === "invoice" &&
-                      source.href?.startsWith("/invoices/") &&
-                      canOpenInvoices ? (
-                        <Link key={index} to={source.href} onClick={onNavigate}>
+                      sourceAllowed(source, allowedSections, reports.menuEngineering) ? (
+                        <Link key={index} to={source.href!} onClick={onNavigate}>
                           {source.label}
                           <IconChevronRight size={13} />
                         </Link>
-                      ) : source.kind === "invoice" ? (
+                      ) : source.kind === "invoice" || source.kind === "link" || !reports.purchaseAssistant ? (
                         <span key={index}>{source.label}</span>
                       ) : (
                         <Button

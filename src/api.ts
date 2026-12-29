@@ -8,6 +8,8 @@ import {
   getDisplayTimeZone,
   setDisplayTimeZone,
 } from "./displayTimeZone";
+import { downloadXlsx } from "./xlsxExport";
+export { downloadXlsx as xlsx };
 export { getDisplayTimeZone, setDisplayTimeZone };
 export class ApiError extends Error {
   constructor(
@@ -290,6 +292,7 @@ export type Meta = {
   shift_now_enabled?: boolean;
   purchase_digest_enabled?: boolean;
   low_markup_reports_enabled?: boolean;
+  anomaly_alerts_enabled?: boolean;
   documents_enabled?: boolean;
   sections?: string[];
   can_manage?: boolean;

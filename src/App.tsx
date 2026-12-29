@@ -9,7 +9,7 @@ import {
   tenantFeatureAllowed,
   type FeatureReadiness,
 } from "./tenantFeatureReadiness";
-import { getDashboardRuntime, tenantSections } from "./dashboardRuntime";
+import { getDashboardRuntime, reportAccess, tenantSections } from "./dashboardRuntime";
 import {
   useEffect,
   useId,
@@ -118,6 +118,7 @@ const loadOverview = () => import("./Overview");
 const Overview = lazy(() =>
   loadOverview().then((module) => ({ default: module.Overview })),
 );
+const MenuEngineeringPage = lazy(() => import("./MenuEngineeringPage"));
 import { KITCHEN_HEATMAP_PATH } from "./kitchenHeatmap";
 import { canViewShiftNow } from "./shiftNowModel";
 const KitchenHeatmapPage = lazy(() => import("./KitchenHeatmapPage"));
@@ -169,6 +170,7 @@ const routePrefetchers: Record<string, () => Promise<unknown>> = {
   "/": loadOverview,
   "/indicators": () => import("./Indicators"),
   "/sales": loadPages,
+  "/menu-engineering": () => import("./MenuEngineeringPage"),
   "/shift-now": () => import("./ShiftNowPage"),
   "/profit-loss": () => import("./ProfitLoss"),
   "/deposits": () => import("./DepositsPage"),
@@ -196,6 +198,7 @@ export const sections = [
   { path: "/", title: "Обзор", icon: IconLayoutDashboard },
   { path: "/indicators", title: "Показатели", icon: IconActivity },
   { path: "/sales", title: "Продажи", icon: IconChartBar },
+  { path: "/menu-engineering", title: "Анализ меню ABC/XYZ", icon: IconChefHat },
   { path: "/shift-now", title: "Смена сейчас", icon: IconClockHour4 },
   { path: "/profit-loss", title: "Прибыли и убытки", icon: IconReportMoney },
   { path: "/deposits", title: "Депозиты", icon: IconReceipt },
@@ -219,6 +222,8 @@ export const sections = [
 ];
 type Workspace = {
   meta: Meta;
+  reports: ReturnType<typeof reportAccess>;
+  allowedSections: readonly string[];
   departments: string[];
   includeArchived: boolean;
   setIncludeArchived: (value: boolean) => void;
@@ -403,7 +408,8 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
   const [includeArchived, setIncludeArchived] = useState(false);
   const overviewWorkspace = location.pathname === "/";
   const salesWorkspace = location.pathname === "/sales" || location.pathname === "/sales/";
-  const reportWorkspace = overviewWorkspace || salesWorkspace;
+  const menuWorkspace = /^\/menu-engineering\/?$/.test(location.pathname);
+  const reportWorkspace = overviewWorkspace || salesWorkspace || menuWorkspace;
   const archiveScope = reportWorkspace || location.pathname === "/indicators";
   const scope = venueScope(
     meta?.departments ?? [],
@@ -413,7 +419,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
     !archiveScope || includeArchived,
   );
   const salesDefault =
-    reportWorkspace && meta
+    (overviewWorkspace || salesWorkspace) && meta
       ? salesDefaultDepartments(
           { ...meta, departments: scope.venues },
           start,
@@ -718,6 +724,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
       tenantSectionReady(featureReadiness, section),
   );
   if (showFinance && !allowed.includes("profit-loss")) allowed.push("profit-loss");
+  const reports = reportAccess(Boolean(tenant), meta, allowed);
   const shiftNowAllowed = canViewShiftNow(Boolean(tenant), meta.shift_now_enabled, allowed);
   const canManageIntegrations = companyIntegrationsAllowed(
     Boolean(tenant),
@@ -734,11 +741,13 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
     tenant?.setupOnly
       ? s.path === "/management" &&
         (tenant.ownerSetupAvailable || meta.can_manage || canManageIntegrations)
-      : s.path === "/shift-now"
-        ? shiftNowAllowed
-        : s.path === "/management"
-        ? managementAvailable
-        : allowed.includes(s.path.slice(1) || "overview"),
+      : s.path === "/menu-engineering"
+        ? reports.menuEngineering
+        : s.path === "/shift-now"
+          ? shiftNowAllowed
+          : s.path === "/management"
+            ? managementAvailable
+            : allowed.includes(s.path.slice(1) || "overview"),
   );
   const currentSection =
     location.pathname === "/" ? "overview" : location.pathname.split("/")[1];
@@ -751,16 +760,18 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
     : currentSection === "profile"
       ? (!tenant || tenant.fullDashboard === true) &&
         tenantSectionReady(featureReadiness, "profile")
-      : currentSection === "shift-now"
-        ? shiftNowAllowed
-        : currentSection === "management"
-        ? managementAvailable
-        : allowed.includes(currentSection);
+      : currentSection === "menu-engineering"
+        ? reports.menuEngineering
+        : currentSection === "shift-now"
+          ? shiftNowAllowed
+          : currentSection === "management"
+            ? managementAvailable
+            : allowed.includes(currentSection);
   if (!currentAllowed && availableSections.length)
     return <Navigate to={availableSections[0].path} replace />;
   const canAssistant =
     (!tenant || tenant.fullDashboard === true) &&
-    allowed.includes("purchase-prices") &&
+    (reports.purchaseAssistant || reports.analyticsAssistant) &&
     !tenant?.preserveHistoryReads &&
     tenantFeatureAllowed(featureReadiness, "assistant.chat", "read") &&
     tenantFeatureAllowed(featureReadiness, "assistant.chat", "write") &&
@@ -775,7 +786,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
   const commercialWorkspace =
     ["/invoices", "/outgoing"].includes(location.pathname) &&
     new URLSearchParams(location.search).get("view") !== "analytics";
-  const datesEnabled = salesWorkspace || [
+  const datesEnabled = salesWorkspace || menuWorkspace || [
     "/",
     "/cash-shifts",
     "/invoices",
@@ -858,7 +869,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
     } else if (!largeReportScope || queryDepartments.length !== meta.departments.length) {
       for (const id of queryDepartments) p.append("department_id", id);
     }
-    if (overviewWorkspace && !p.has("include_archived"))
+    if ((overviewWorkspace || menuWorkspace) && !p.has("include_archived"))
       p.set("include_archived", String(includeArchived));
     if (dates) {
       p.set("start", start);
@@ -875,6 +886,8 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
     <WorkspaceContext.Provider
       value={{
         meta: archiveScope ? { ...meta, departments: scope.venues } : meta,
+        reports,
+        allowedSections: allowed,
         departments: effectiveDepartments,
         includeArchived,
         setIncludeArchived,
@@ -1350,6 +1363,8 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                             <ManagementPage
                               primary={!tenant && meta.user.role === "owner"}
                               expenseCatalogEnabled={canManageCatalog}
+                              plansEnabled={reports.managePlans}
+                              anomalyAlertsEnabled={reports.manageAlerts}
                               documentsEnabled={meta.documents_enabled}
                               purchaseDigestEnabled={
                                 !tenant && meta.can_manage === true && meta.purchase_digest_enabled === true
@@ -1392,6 +1407,10 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                               />
                             )
                           }
+                        />
+                        <Route
+                          path="/menu-engineering"
+                          element={scope.empty ? noActiveVenues : <MenuEngineeringPage key={query(true)} />}
                         />
                         <Route path="/shift-now" element={<ShiftNowPage />} />
                         <Route
@@ -1469,6 +1488,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                               ![
                                 "/",
                                 "/sales",
+                                "/menu-engineering",
                                 "/shift-now",
                                 "/deposits",
                                 "/profit-loss",

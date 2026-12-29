@@ -38,9 +38,10 @@ import {
   money,
   number,
   dateText,
-  csv,
+  xlsx,
 } from "./api";
 import { useData } from "./useData";
+import { currencyKeys, numberKeys } from "./tableColumns";
 import { useWorkspace } from "./App";
 import { KITCHEN_HEATMAP_PATH } from "./kitchenHeatmap";
 import { DiscountDrilldown } from "./DiscountDrilldown";
@@ -104,39 +105,6 @@ function Empty({
     </div>
   );
 }
-const currencyKeys = new Set([
-  "writeoff_sum",
-  "price",
-  "sum",
-  "cost",
-  "revenue",
-  "discount",
-  "return_sum",
-  "event_sum",
-  "order_sum_after_discount",
-  "pay_orders",
-  "sales_cash",
-  "sales_card",
-  "sales_credit",
-  "session_start_cash",
-  "sum_writeoff_orders",
-  "pay_in",
-  "pay_out",
-  "pay_income",
-  "cash_remain",
-  "cash_diff",
-]);
-const numberKeys = new Set([
-  "amount",
-  "actual_amount",
-  "amount_in",
-  "amount_middle",
-  "amount_out",
-  "checks",
-  "guests",
-  "quantity",
-  "days",
-]);
 const statusLabels: Record<string, string> = {
   ...iikoDocumentStatuses,
   succeeded: "Завершено",
@@ -334,7 +302,7 @@ export function ExportButton({
   name,
   columns,
   rows,
-  label = "CSV",
+  label = "Excel",
 }: {
   name: string;
   columns: Column[];
@@ -347,7 +315,7 @@ export function ExportButton({
       size="xs"
       disabled={!rows.length}
       leftSection={<IconDownload size={14} />}
-      onClick={() => csv(name, columns, rows)}
+      onClick={() => xlsx(name, columns, rows)}
     >
       {label}
     </Button>
@@ -1153,7 +1121,7 @@ export function ResourcePage({
             name={resource + "-" + w.start}
             columns={state.data?.columns ?? []}
             rows={state.data?.rows ?? []}
-            label="CSV страницы"
+            label="Excel страницы"
           />
         </div>
         <Feedback state={state}>

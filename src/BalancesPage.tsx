@@ -203,7 +203,7 @@ function BalanceWorkspace({ scope }: { scope: string }) {
             name="stock-balances"
             columns={state.data?.columns ?? []}
             rows={state.data?.rows ?? []}
-            label="CSV страницы"
+            label="Excel страницы"
           />
         </div>
         {filter.product && (

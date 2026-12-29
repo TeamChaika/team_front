@@ -41,7 +41,7 @@ function period(start, end, count, revenuePerVenue, missingDates = []) {
   };
 }
 
-function overviewResponse(params, available, gap) {
+export function overviewResponse(params, available, gap) {
   const start = params.get("start"),
     end = params.get("end");
   const ids = params.getAll("department_id");
@@ -57,9 +57,11 @@ function overviewResponse(params, available, gap) {
     gap && start <= gap && gap <= end && gap,
   ].filter(Boolean);
   const current = period(start, end, venues.length, 150, missing);
+  const yoy = params.get("compare") === "yoy";
+  const priorYear = (date) => String(Number(date.slice(0, 4)) - 1) + date.slice(4);
   const previous = period(
-    shifted(start, -current.days),
-    shifted(start, -1),
+    yoy ? priorYear(start) : shifted(start, -current.days),
+    yoy ? priorYear(end) : shifted(start, -1),
     venues.length,
     100,
   );
@@ -93,6 +95,7 @@ function overviewResponse(params, available, gap) {
     };
   });
   return {
+    compare: yoy ? "yoy" : "previous",
     current,
     previous,
     trend,

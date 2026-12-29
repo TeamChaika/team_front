@@ -21,9 +21,12 @@ import {
   IconChartDonut,
 } from "@tabler/icons-react";
 import { useWorkspace } from "./App";
+import { ActionCenter } from "./ActionCenter";
+import { PlanFactCard } from "./PlanFactCard";
+import { comparisonQuery } from "./overviewModel";
 import { Feedback } from "./pages";
 import { useData } from "./useData";
-import { number, dateText, csv, type Sales } from "./api";
+import { number, dateText, csv, xlsx, type Sales } from "./api";
 import {
   OverviewPortal,
   PriceLeaders,
@@ -116,16 +119,18 @@ const signed = (value: string, suffix = "%") =>
     Number(value),
   ) +
   suffix;
-const changeTitle = (v: Change, previous: string | null, currency = true) =>
-  `Предыдущий период: ${currency ? money(previous) : number(previous)}${currency && previous !== null ? " ₽" : ""}. Изменение: ${currency ? money(v.absolute) : number(v.absolute)}${currency && v.absolute !== null ? " ₽" : ""}.`;
+const changeTitle = (v: Change, previous: string | null, label: string, currency = true) =>
+  `${label}: ${currency ? money(previous) : number(previous)}${currency && previous !== null ? " ₽" : ""}. Изменение: ${currency ? money(v.absolute) : number(v.absolute)}${currency && v.absolute !== null ? " ₽" : ""}.`;
 function Delta({
   value,
   previous,
+  comparisonLabel,
   inverse = false,
   currency = true,
 }: {
   value: Change;
   previous: string | null;
+  comparisonLabel: string;
   inverse?: boolean;
   currency?: boolean;
 }) {
@@ -139,7 +144,7 @@ function Delta({
   return (
     <span
       className={`overview-delta ${direction}`}
-      title={changeTitle(value, previous, currency)}
+      title={changeTitle(value, previous, comparisonLabel, currency)}
     >
       {value.percent !== null
         ? signed(value.percent)
@@ -246,10 +251,12 @@ const metrics: {
 function Kpis({
   data,
   compare,
+  comparisonLabel,
   onOpen,
 }: {
   data: OverviewData;
   compare: boolean;
+  comparisonLabel: string;
   onOpen: () => void;
 }) {
   const t = data.current.totals;
@@ -274,6 +281,7 @@ function Kpis({
             {compare && (
               <Delta
                 value={data.changes[k.key]}
+                comparisonLabel={comparisonLabel}
                 previous={data.previous.totals[k.key]}
                 inverse={k.key === "cost"}
               />
@@ -332,6 +340,7 @@ function last30CompletedDays() {
 function TrendChart({
   data,
   compare,
+  comparisonLabel,
   grain,
   onGrain,
   onOpen,
@@ -340,6 +349,7 @@ function TrendChart({
 }: {
   data: TrendData;
   compare: boolean;
+  comparisonLabel: string;
   grain: string;
   onGrain: (v: string) => void;
   onOpen: (p: Period) => void;
@@ -468,7 +478,7 @@ function TrendChart({
                   ? [
                       { key: "previous_start", label: "Начало сравнения" },
                       { key: "previous_end", label: "Конец сравнения" },
-                      { key: "previous_value", label: "Предыдущий период" },
+                      { key: "previous_value", label: comparisonLabel },
                       {
                         key: "previous_complete",
                         label: "Сравнение: все дни загружены",
@@ -516,7 +526,7 @@ function TrendChart({
         {compare && (
           <span>
             <i className="previous" />
-            Предыдущий период
+            {comparisonLabel}
           </span>
         )}
       </div>
@@ -647,7 +657,8 @@ export function Overview({ tenant = false }: { tenant?: boolean }) {
   const [metric, setMetric] = useState<Metric>("revenue");
   const [comparison, setComparison] = useState("previous");
   const [selectedPrice, setSelectedPrice] = useState<PriceChange | null>(null);
-  const compare = comparison === "previous";
+  const compare = comparison === "previous" || comparison === "yoy";
+  const comparisonLabel = comparison === "yoy" ? "Прошлый год" : "Предыдущий период";
   const [trendPeriod] = useState(last30CompletedDays);
   const trendParams = new URLSearchParams(w.query());
   trendParams.set("start", trendPeriod.start);
@@ -657,7 +668,9 @@ export function Overview({ tenant = false }: { tenant?: boolean }) {
     trendParams.set("granularity", grain);
   }
   const samePeriod = w.start === trendPeriod.start && w.end === trendPeriod.end;
-  const state = useData<OverviewData>("/overview?" + w.query(true));
+  const overviewQuery = comparisonQuery(w.query(true), comparison, tenant);
+  const trendQuery = comparisonQuery(trendParams.toString(), comparison, tenant);
+  const state = useData<OverviewData>("/overview?" + overviewQuery);
   const recent = useData<TrendData>(
     samePeriod ||
       !canLoadRecentOverview(tenant, state.loading, state.data?.current, {
@@ -665,7 +678,7 @@ export function Overview({ tenant = false }: { tenant?: boolean }) {
         end: w.end,
       })
       ? null
-      : "/overview?" + trendParams.toString(),
+      : "/overview?" + trendQuery,
   );
   const prices = useData<PriceReport>(
     tenant || !dashboardSectionAvailable(w.meta.sections, "purchase-prices")
@@ -716,7 +729,7 @@ export function Overview({ tenant = false }: { tenant?: boolean }) {
           : "Добрый вечер";
   function download() {
     if (!data) return;
-    csv(
+    xlsx(
       `overview-${w.start}-${w.end}`,
       [
         { key: "department", label: "Ресторан" },
@@ -738,27 +751,30 @@ export function Overview({ tenant = false }: { tenant?: boolean }) {
       data.restaurants.map((r) => ({
         department: r.department,
         period: range(data.current),
-        complete: data.current.complete,
-        ...Object.fromEntries(
-          Object.entries(r.totals).map(([key, v]) => [
-            key,
-            v === null ? null : money(v),
-          ]),
-        ),
+        complete: data.current.complete ? "Да" : "Нет",
+        revenue: r.totals.revenue,
+        markup: r.totals.markup,
+        guests: r.totals.guests,
+        checks: r.totals.checks,
+        average_check: r.totals.average_check,
         ...(compare
           ? {
               previous_period: range(data.previous),
-              previous_revenue:
-                r.previous_totals.revenue === null
-                  ? null
-                  : money(r.previous_totals.revenue),
-              revenue_delta:
-                r.changes.revenue.percent === null
-                  ? null
-                  : money(r.changes.revenue.percent),
+              previous_revenue: r.previous_totals.revenue,
+              revenue_delta: r.changes.revenue.percent,
             }
           : {}),
       })),
+      [
+        "revenue",
+        "markup",
+        "guests",
+        "checks",
+        "average_check",
+        "previous_revenue",
+        "revenue_delta",
+      ],
+      "Обзор",
     );
   }
   return (
@@ -772,6 +788,7 @@ export function Overview({ tenant = false }: { tenant?: boolean }) {
           size="xs"
           data={[
             { value: "previous", label: "Предыдущий период" },
+            ...(!tenant ? [{ value: "yoy", label: "Прошлый год (YoY)" }] : []),
             { value: "none", label: "Без сравнения" },
           ]}
         />
@@ -814,6 +831,14 @@ export function Overview({ tenant = false }: { tenant?: boolean }) {
           {range({ start: w.start, end: w.end })}
         </p>
       </header>
+      <ActionCenter query={w.query()} tenant={tenant} />
+      {w.reports.plans && (
+        <PlanFactCard
+          month={(w.end || w.start || "").slice(0, 7)}
+          query={w.query()}
+          canManage={w.reports.managePlans}
+        />
+      )}
       <Feedback
         state={{ ...state, loading: state.loading || (!data && !state.error) }}
       >
@@ -844,6 +869,7 @@ export function Overview({ tenant = false }: { tenant?: boolean }) {
             <Kpis
               data={data}
               compare={compare}
+              comparisonLabel={comparisonLabel}
               onOpen={openSales}
             />
             <Feedback
@@ -855,9 +881,10 @@ export function Overview({ tenant = false }: { tenant?: boolean }) {
             >
               {trendData && (
                 <TrendChart
-                  key={trendParams.toString() + grain}
+                  key={trendQuery + grain}
                   data={trendData}
                   compare={compare}
+                  comparisonLabel={comparisonLabel}
                   grain={grain}
                   onGrain={setGrain}
                   onOpen={openPeriod}
@@ -1030,6 +1057,7 @@ export function Overview({ tenant = false }: { tenant?: boolean }) {
                                 <td className="numeric">
                                   <Delta
                                     value={d.change}
+                                    comparisonLabel={comparisonLabel}
                                     previous={d.previous_revenue}
                                   />
                                 </td>
@@ -1047,8 +1075,7 @@ export function Overview({ tenant = false }: { tenant?: boolean }) {
                   )}
                   {compare && !data.dish_previous.complete && (
                     <p className="overview-top-note">
-                      Сравнение недоступно: предыдущий период загружен не
-                      полностью.
+                      Не все данные за период сравнения загружены.
                     </p>
                   )}
                 </section>

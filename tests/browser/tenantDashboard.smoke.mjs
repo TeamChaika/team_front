@@ -333,6 +333,8 @@ try {
   contextWorkingOverride = false;
   await page.goto("https://client.example.test/management");
   await page.getByRole("tab", { name: "Заведения и терминалы" }).waitFor();
+  assert.equal(await page.getByRole("tab", { name: /Планы|Алерты Telegram/ }).count(), 0);
+  assert.equal(await page.getByRole("link", { name: /Анализ меню/ }).count(), 0);
   assert.equal(
     await page.getByRole("link", { name: "Списания", exact: true }).count(),
     1,

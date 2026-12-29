@@ -3,6 +3,7 @@
 ```sh
 npm run build
 BROWSER_CHANNEL=chrome node tests/browser/tenantDashboard.smoke.mjs
+BROWSER_CHANNEL=chrome node tests/browser/dashboardInsights.mjs
 BROWSER_CHANNEL=chrome node tests/browser/warehousePrices.mjs
 BROWSER_CHANNEL=chrome node tests/browser/purchaseDigest.mjs
 BROWSER_CHANNEL=chrome node tests/browser/profitLoss.mjs
@@ -11,6 +12,8 @@ BROWSER_CHANNEL=chrome node tests/browser/profitLoss.mjs
 Нужен доступный пакет `playwright` и установленный Chrome. При необходимости
 укажите абсолютный путь к пакету через `PLAYWRIGHT_MODULE`. Без
 `BROWSER_CHANNEL` используется Chromium, установленный Playwright.
+
+`dashboardInsights.mjs` проверяет основной Dashboard на синтетических данных. Сценарий охватывает сравнение с прошлым годом в карточках и графике, отсутствие фактической выручки, разные права по складам, переходы к планам и настройкам оповещений, незагруженный день в ABC/XYZ и выгрузку Excel. Любой запрос на изменение данных блокируется.
 
 `warehousePrices.mjs` проверяет в основном Dashboard сравнение с предыдущей поставкой на тот же склад, цену остатка, остаток в 09:00 МСК, обновление открытой страницы после задержки снимка, выбор более ранней накладной и мобильный экран. `tenantDashboard.smoke.mjs` проверяет сохранение прежнего режима для кабинета компании.
 
