@@ -56,7 +56,7 @@ export function dashboardSectionAvailable(
 // Use the same effective permissions for menu items, direct links and API reads.
 export function reportAccess(
   tenant: boolean,
-  meta: Pick<Meta, "warehouse_scope" | "can_manage" | "anomaly_alerts_enabled">,
+  meta: Pick<Meta, "warehouse_scope" | "can_manage" | "anomaly_alerts_enabled" | "warehouse_purchases_enabled" | "profit_loss_access">,
   allowed: readonly string[],
 ) {
   const departmentReports = !tenant && meta.warehouse_scope?.mode !== "selected";
@@ -67,9 +67,10 @@ export function reportAccess(
     managePlans: plans && meta.can_manage === true,
     manageAlerts: !tenant && meta.can_manage === true && meta.anomaly_alerts_enabled === true,
     purchaseAssistant: allowed.includes("purchase-prices"),
-    analyticsAssistant: !tenant && ["overview", "sales", "balances", "writeoffs"].some(
+    warehouseAssistant: !tenant && meta.warehouse_purchases_enabled === true,
+    analyticsAssistant: !tenant && (meta.profit_loss_access === "owner" || ["overview", "sales", "balances", "writeoffs", "transfers"].some(
       (section) => allowed.includes(section),
-    ),
+    )),
   };
 }
 

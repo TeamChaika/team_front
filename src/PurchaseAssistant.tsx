@@ -12,6 +12,7 @@ import {
 import { api } from "./api";
 import { useData } from "./useData";
 import { useWorkspace } from "./App";
+import { OwnerBriefing } from "./OwnerBriefing";
 import "./purchase-assistant.css";
 
 import { messageContext, sourceAllowed, type AssistantContext, type AssistantSource } from "./assistantModel";
@@ -151,6 +152,18 @@ export function PurchaseAssistant({
     }
   }
   const activeMode = currentContext.mode ?? "purchases";
+  const warehouse = currentContext.kind === "warehouse";
+  const owner = workspace.meta.profit_loss_access === "owner";
+  const briefing = owner && allowedSections.includes("overview") && reports.analyticsAssistant;
+  const canSeeStock = allowedSections.includes("balances");
+  const selectedProduct = warehouse && currentContext.warehouse_product;
+  const filtered = selectedProduct || currentContext.warehouse_store ||
+    currentContext.warehouse_departments?.length || currentContext.threshold ||
+    (currentContext.direction && currentContext.direction !== "all");
+  const purchases = warehouse
+    ? ["Где партия сильнее всего подорожала к прошлой закупке?",
+       ...(canSeeStock ? ["Как изменилась цена относительно остатка и сколько товара было в 09:00?"] : [])]
+    : ["Какие товары сильнее всего подорожали?"];
   const suggestions = currentContext.product
     ? [
         "Объясни изменение цены этого товара",
@@ -159,13 +172,24 @@ export function PurchaseAssistant({
       ]
     : activeMode === "analytics"
       ? [
+          ...(briefing ? ["На что мне сегодня обратить внимание?"] : []),
+          ...(owner ? ["Как изменилась операционная прибыль за последние 7 завершённых дней и почему?"] : []),
+          ...(workspace.meta.shift_now_enabled && allowedSections.includes("sales")
+            ? ["Сколько открытых заказов сейчас и какие точки не обновились?"] : []),
+          ...(reports.purchaseAssistant ? [purchases[0]] : []),
+          ...(allowedSections.includes("transfers") ? [workspace.meta.documents_enabled
+            ? "Какие перемещения за неделю требуют проверки?"
+            : "Покажи перемещения iiko за неделю"] : []),
+          ...(reports.menuEngineering ? ["Сравни средние чеки официантов за вчера"] : []),
           ...(allowedSections.includes("overview") || allowedSections.includes("sales")
             ? ["Как изменилась выручка за последние 7 дней?"] : []),
           ...(reports.menuEngineering ? ["Какие блюда попали в аутсайдеры по марже?"] : []),
           ...(allowedSections.includes("balances") ? ["Есть ли отрицательные остатки на складах?"] : []),
           ...(allowedSections.includes("writeoffs") ? ["Какие списания были за последние 7 дней?"] : []),
-          ...(reports.purchaseAssistant ? ["Какие товары сильнее всего подорожали?"] : []),
         ]
+      : warehouse ? [...purchases, selectedProduct
+          ? "Покажи поставщиков и прошлые поступления выбранного товара"
+          : "Покажи поставщиков и прошлые поступления молока по складам"]
       : [
           "Какие товары сильнее всего подорожали?",
           "У каких товаров наибольший рост затрат за неделю?",
@@ -234,7 +258,8 @@ export function PurchaseAssistant({
         <span style={{ flex: 1 }}>
           {chat
             ? "Контекст выбранного диалога"
-            : (productName ?? "Вся доступная сеть")}
+            : (productName ?? (warehouse && activeMode === "purchases"
+              ? (filtered ? "По фильтрам отчёта" : "По складам") : "Вся доступная сеть"))}
         </span>
         {!chat && !context.product && reports.analyticsAssistant && reports.purchaseAssistant && (
           <SegmentedControl
@@ -284,7 +309,10 @@ export function PurchaseAssistant({
         aria-live="polite"
         aria-busy={!!pending || loadingChat}
       >
-        {!chat?.turns.length && !pending && (
+        {briefing && active && activeMode === "analytics" && !chat && !pending && !loadingChat && !showHistory && (
+          <OwnerBriefing sections={allowedSections} onNavigate={onNavigate} />
+        )}
+        {!chat?.turns.length && !pending && !(briefing && activeMode === "analytics") && (
           <div className="assistant-welcome">
             <span className="assistant-welcome-symbol">
               <IconSparkles size={24} />
@@ -293,6 +321,14 @@ export function PurchaseAssistant({
               <>
                 <h3>Что проверить в отчётах?</h3>
                 <p>Укажите период в вопросе или выберите подсказку ниже.</p>
+              </>
+            ) : warehouse ? (
+              <>
+                <h3>Закупки по складам</h3>
+                <p>Сравню цену с прошлой поставкой на тот же склад.</p>
+                {canSeeStock && (
+                  <p>Покажу цену остатка до поступления и количество на 09:00.</p>
+                )}
               </>
             ) : (
               <>
@@ -324,7 +360,13 @@ export function PurchaseAssistant({
                   <div>
                     {turn.sources.map((source, index) =>
                       sourceAllowed(source, allowedSections, reports.menuEngineering) ? (
-                        <Link key={index} to={source.href!} onClick={onNavigate}>
+                        <Link
+                          key={index}
+                          to={source.href!}
+                          target={source.href!.includes("start=") ? "_blank" : undefined}
+                          rel="noopener"
+                          onClick={source.href!.includes("start=") ? undefined : onNavigate}
+                        >
                           {source.label}
                           <IconChevronRight size={13} />
                         </Link>
@@ -470,7 +512,7 @@ export function PurchaseAssistant({
                 ? "Timeweb Cloud и выбранной модели агента"
                 : "провайдеру ИИ"}
             .{status && ` Лимит: ${status.requests_per_hour} запросов в час.`}{" "}
-            Оценка за неделю — сценарий затрат.
+            {warehouse ? "Цены сравниваются отдельно по каждому складу." : "Оценка за неделю — сценарий затрат."}
           </p>
         </details>
       </div>

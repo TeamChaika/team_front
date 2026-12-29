@@ -775,7 +775,8 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
     !tenant?.preserveHistoryReads &&
     tenantFeatureAllowed(featureReadiness, "assistant.chat", "read") &&
     tenantFeatureAllowed(featureReadiness, "assistant.chat", "write") &&
-    !["deposits", "management", "profile", "profit-loss"].includes(currentSection);
+    !["deposits", "management", "profile"].includes(currentSection) &&
+    (currentSection !== "profit-loss" || (!tenant && meta.profit_loss_access === "owner"));
   const ContentLayout = canAssistant ? AssistantLayout : Fragment;
   const title =
     currentSection === "profile"

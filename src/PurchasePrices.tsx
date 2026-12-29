@@ -23,6 +23,7 @@ import {
 } from "./purchaseInvoiceHistory";
 import { todayReservation } from "./depositDates";
 import { useAssistant } from "./AssistantContext";
+import { priceAssistantContext } from "./assistantModel";
 import {
   canReadPurchaseImpact,
   purchaseImpactNotice,
@@ -176,6 +177,7 @@ function PriceWorkspace({
 }) {
   const assistant = useAssistant();
   const [searchParams, setSearchParams] = useSearchParams();
+  const filters = purchasePriceFilters(searchParams, warehouseEnabled);
   const {
     kind,
     exclude_household: excludeHousehold,
@@ -186,7 +188,7 @@ function PriceWorkspace({
     threshold,
     sort,
     page,
-  } = purchasePriceFilters(searchParams, warehouseEnabled);
+  } = filters;
   const warehouse = kind === "warehouse";
   function changeFilters(changes: Partial<PurchasePriceFilters>) {
     setSearchParams(
@@ -256,13 +258,7 @@ function PriceWorkspace({
   const [selected, setSelected] = useState<PriceChange | null>(null);
   const [impact, setImpact] = useState<PriceChange | null>(null);
   function openAssistant() {
-    assistant.open({
-      product: null,
-      kind,
-      exclude_household: excludeHousehold,
-      recent_only: recentOnly,
-      recent_period: "month",
-    });
+    assistant.open(priceAssistantContext(filters, scope));
   }
   const all = report?.rows ?? emptyRows;
   const historySize = report?.history_size ?? 6;
@@ -438,11 +434,11 @@ function PriceWorkspace({
           ? "Последние закупки каждого склада, сравнение с прошлой поставкой и ценой остатка до прихода."
           : "Последнее поступление по доступным складам сети и средняя цена шести предыдущих."}
       />
-      {!warehouse && <div className="price-assistant-launch">
+      <div className="price-assistant-launch">
         <Button variant="light" onClick={openAssistant}>
           ИИ-помощник
         </Button>
-      </div>}
+      </div>
       {!warehouse && <div className="data-notice">
         {kind === "receipts"
           ? "Прямые закупки у внешних поставщиков и подтверждённые поступления через закупающее юрлицо сети. В истории показаны фактический поставщик и накладная склада приёмки."

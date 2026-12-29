@@ -62,6 +62,29 @@
   font-size: 10px;
   margin-top: 1px;
 }
+.assistant-briefing {
+  margin-bottom: 16px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.assistant-briefing-title,
+.assistant-briefing a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.assistant-briefing-title strong { font-size: 16px; }
+.assistant-briefing small { color: #a8bdd0; }
+.assistant-briefing a {
+  color: #d7e7f2;
+  padding: 10px 0;
+  border-bottom: 1px solid #293d50;
+  overflow-wrap: anywhere;
+}
+.assistant-briefing a svg { flex-shrink: 0; color: #59cecb; }
+.assistant-briefing a[data-priority="true"] span { color: #ffce8b; }
+.assistant-briefing a:hover { text-decoration: underline; }
 .assistant-avatar,
 .assistant-welcome-symbol {
   display: inline-flex;
