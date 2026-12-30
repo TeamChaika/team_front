@@ -84,11 +84,15 @@ try {
         return json({
           start, end, complete: loaded, loaded_days: Number(loaded), expected_days: 1,
           missing_dates: loaded ? [] : [today],
-          summary: { dish_count: Number(loaded), avg_unit_profit: "100", quadrants: { star: Number(loaded), dog: 0, plowhorse: 0, puzzle: 0 } },
+          summary: { dish_count: loaded ? 2 : 0, avg_unit_profit: "100", quadrants: { star: loaded ? 2 : 0, dog: 0, plowhorse: 0, puzzle: 0 } },
           rows: loaded ? [{
             dish_id: "one", dish_name: "Суп", quantity: "3", revenue: "450", cost: "150",
             gross_profit: "300", margin_pct: "66.7", markup_pct: "200",
-            quadrant: "star", abc_revenue: "A", abc_profit: "A", xyz: "—",
+            quadrant: "star", abc_revenue: "A", abc_profit: "A", xyz: "X",
+          }, {
+            dish_id: "two", dish_name: "Рис", quantity: "5", revenue: "350", cost: "140",
+            gross_profit: "210", margin_pct: "60", markup_pct: "150",
+            quadrant: "star", abc_revenue: "B", abc_profit: "B", xyz: "Z",
           }] : [],
         });
       }
@@ -125,6 +129,29 @@ try {
   assert.equal(await card.getByRole("progressbar").count(), 0);
   await page.locator(".action-center").getByRole("link", { name: /Списания/ }).waitFor();
   await menu.waitFor();
+  const desktop = page.viewportSize();
+  const closeAssistant = page.getByRole("button", { name: "Свернуть чат" });
+  if (await closeAssistant.isVisible()) await closeAssistant.click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const glass = page.locator(".topbar-glass-btn");
+  const originalStyle = await glass.getAttribute("aria-pressed");
+  await glass.click();
+  assert.equal(await page.locator(".app-shell.ui-glass").count(), Number(originalStyle === "false"));
+  await glass.click();
+  assert.equal(await glass.getAttribute("aria-pressed"), originalStyle);
+  await page.locator(".topbar .mobile-menu").click();
+  const search = page.getByRole("searchbox", { name: "Поиск по разделам меню" });
+  await search.fill("АНАЛИЗ МЕНЮ");
+  await menu.waitFor();
+  assert.equal(await page.locator(".sidebar nav a").count(), 1);
+  await search.clear();
+  await page.locator(".sidebar-close-btn").click();
+  await page.locator(".mobile-filter-pill").last().click();
+  const filters = page.locator(".filterbar.is-mobile-open");
+  await filters.getByRole("button", { name: "Вчера", exact: true }).waitFor();
+  await filters.getByRole("button", { name: "Готово" }).click();
+  await filters.waitFor({ state: "hidden" });
+  await page.setViewportSize(desktop);
   await compareYear();
   await card.getByRole("link", { name: "Изменить планы" }).click();
   await page.getByLabel("Месяц плана").waitFor();
@@ -139,6 +166,27 @@ try {
   assert.ok(await excel.isDisabled());
   await page.getByRole("button", { name: "Вчера", exact: true }).click();
   await page.getByRole("cell", { name: "Суп", exact: true }).waitFor();
+  for (const width of [1024, 768, 390, 320, 375]) {
+    await page.setViewportSize({ width, height: 812 });
+    assert.ok(await page.locator(".topbar").evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "Toolbar width " + width);
+  }
+  const cards = page.locator(".menu-mobile-card");
+  await cards.first().waitFor();
+  assert.equal(await cards.count(), 2);
+  assert.match(await cards.first().innerText(), /Суп/);
+  assert.match(await cards.first().innerText(), /A \/ —/);
+  assert.match(await cards.first().innerText(), /Прибыль\s+300/);
+  assert.match(await cards.first().innerText(), /Наценка\s+200%/);
+  await page.getByLabel("Сортировка блюд").selectOption("quantity");
+  assert.match(await cards.first().innerText(), /Рис/);
+  await page.getByRole("button", { name: /По убыванию/ }).click();
+  assert.match(await cards.first().innerText(), /Суп/);
+  assert.ok(await page.evaluate(() => document.body.scrollWidth <= window.innerWidth + 1));
+  if (process.env.BROWSER_ARTIFACTS) {
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await page.screenshot({path: path.join(process.env.BROWSER_ARTIFACTS, "menu-card.png"), fullPage: true, animations: "disabled"});
+  }
+  await page.setViewportSize(desktop);
   const [download] = await Promise.all([page.waitForEvent("download"), excel.click()]);
   assert.equal(download.suggestedFilename(), "menu-engineering-2026-10-08-2026-10-08.xlsx");
   restricted = true;

@@ -983,7 +983,7 @@ export function ManagementPage({
           keepMounted={false}
           keepMountedMode="display-none"
         >
-          <Tabs.List>
+          <Tabs.List className="management-tabs-list">
             {(integrationsEnabled || showTimeweb) && (
               <Tabs.Tab value="integrations">Интеграции</Tabs.Tab>
             )}

@@ -2,6 +2,7 @@ import { venueScope, drilldownDepartments } from "./venueArchiveModel";
 import { salesDefaultDepartments } from "./salesScope";
 import { hasProfitLossAccess } from "./profitLossModel";
 import Support from "./Support";
+import { useMediaQuery } from "@mantine/hooks";
 import { companyIntegrationsAllowed } from "./companyIntegrationsModel";
 import {
   tenantSectionReady,
@@ -69,6 +70,10 @@ import {
   IconMoon,
   IconLayoutSidebarLeftCollapse,
   IconLayoutSidebarLeftExpand,
+  IconX,
+  IconSparkles,
+  IconCalendar,
+  IconChevronDown,
 } from "@tabler/icons-react";
 import {
   announcePasswordRequired,
@@ -83,8 +88,11 @@ import { DataCacheScope } from "./useData";
 import { CommandPalette } from "./CommandPalette";
 import {
   groupSections,
+  readCollapsedNavGroups,
   readSidebarCollapsed,
+  writeCollapsedNavGroups,
   writeSidebarCollapsed,
+  type NavGroupId,
 } from "./navigationModel";
 import {
   buildPeriodPreset,
@@ -93,7 +101,12 @@ import {
   shiftPeriod,
   type PeriodPreset,
 } from "./periodFilter";
-import { writeColorScheme } from "./themePreference";
+import {
+  readGlassStyle,
+  writeColorScheme,
+  writeGlassStyle,
+} from "./themePreference";
+import "./liquidGlass.css";
 const loadPages = () => import("./pages");
 const SalesPage = lazy(() =>
   loadPages().then((module) => ({ default: module.SalesPage })),
@@ -131,7 +144,7 @@ const PurchasePrices = lazy(() =>
 import { AssistantProvider } from "./AssistantContext";
 import { AssistantLayout, AssistantToggle } from "./AssistantRail";
 import { ErrorBoundary } from "./ErrorBoundary";
-import { RestaurantPicker } from "./RestaurantPicker";
+import { RestaurantPicker, restaurantSelectionLabel } from "./RestaurantPicker";
 import { purchasePriceFilters } from "./purchasePriceReport";
 const Indicators = lazy(() =>
   import("./Indicators").then((module) => ({ default: module.Indicators })),
@@ -403,9 +416,19 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
   const [start, setStart] = useState(initialPeriod?.start ?? ""),
     [end, setEnd] = useState(initialPeriod?.end ?? ""),
     [mobile, setMobile] = useState(false),
-    [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed),
+    [mobileFiltersOpen, setMobileFiltersOpen] = useState(false),
+    [collapsePreference, setSidebarCollapsed] = useState(readSidebarCollapsed),
+    [sidebarQuery, setSidebarQuery] = useState(""),
+    [collapsedGroups, setCollapsedGroups] = useState(readCollapsedNavGroups),
+    [glassStyle, setGlassStyle] = useState(readGlassStyle),
     [paletteOpen, setPaletteOpen] = useState(false);
   const [includeArchived, setIncludeArchived] = useState(false);
+  const sidebarCollapsed = useMediaQuery("(min-width: 961px)", false, {
+    getInitialValueInEffect: false,
+  }) && collapsePreference;
+  const compactFilters = useMediaQuery("(max-width: 720px)", false, {
+    getInitialValueInEffect: false,
+  });
   const overviewWorkspace = location.pathname === "/";
   const salesWorkspace = location.pathname === "/sales" || location.pathname === "/sales/";
   const menuWorkspace = /^\/menu-engineering\/?$/.test(location.pathname);
@@ -584,7 +607,15 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
     };
   }, [meta?.user.id, passwordRequired]);
   useEffect(() => {
+    if (!compactFilters) {
+      setMobile(false);
+      setMobileFiltersOpen(false);
+    }
+  }, [compactFilters]);
+  useEffect(() => {
     setMobile(false);
+    setMobileFiltersOpen(false);
+    setSidebarQuery("");
     window.scrollTo(0, 0);
   }, [location.pathname]);
   useEffect(() => {
@@ -608,6 +639,20 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
     const next = colorScheme === "light" ? "dark" : "light";
     setColorScheme(next);
     writeColorScheme(next);
+  }
+  function toggleGlassStyle() {
+    setGlassStyle((prev) => {
+      const next = prev === "glass" ? "standard" : "glass";
+      writeGlassStyle(next);
+      return next;
+    });
+  }
+  function toggleNavGroup(id: NavGroupId) {
+    setCollapsedGroups((prev) => {
+      const next = { ...prev, [id]: !prev[id] };
+      writeCollapsedNavGroups(next);
+      return next;
+    });
   }
   async function logout() {
     clearDataCache();
@@ -707,6 +752,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
       new URLSearchParams(location.search),
       !tenant && meta.warehouse_purchases_enabled === true,
     ).kind === "warehouse";
+  const networkPrices = location.pathname === "/purchase-prices" && !warehousePrices;
   const financeAccess = meta.profit_loss_access;
   const showFinance = hasProfitLossAccess(financeAccess, Boolean(tenant))
     && !meta.warehouse_capabilities?.unsupported_sections.includes("profit-loss");
@@ -930,6 +976,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
           <div
             className={
               "app-shell" +
+              (glassStyle === "glass" ? " ui-glass" : "") +
               (tenant ? " tenant-dashboard" : "") +
               (sidebarCollapsed ? " sidebar-collapsed" : "") +
               (location.pathname === "/" ? " is-overview" : "") +
@@ -969,36 +1016,89 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                     <IconLayoutSidebarLeftCollapse size={17} />
                   )}
                 </button>
+                <button
+                  type="button"
+                  className="sidebar-close-btn"
+                  onClick={() => setMobile(false)}
+                  aria-label="Закрыть меню"
+                >
+                  <IconX size={18} />
+                </button>
               </div>
               <div className="workspace-label">
                 <IconBuildingStore size={16} />{" "}
                 <span>{tenant ? "Рестораны" : "Рестораны Chaika"}</span>
               </div>
+              <div className="sidebar-search">
+                <input
+                  type="search"
+                  aria-label="Поиск по разделам меню"
+                  placeholder="Поиск раздела…"
+                  value={sidebarQuery}
+                  onChange={(e) => setSidebarQuery(e.currentTarget.value)}
+                />
+              </div>
               <nav>
-                {navGroups.map((group) => (
-                  <div key={group.id} className="nav-group">
-                    <span className="nav-group-label">{group.label}</span>
-                    {group.items.map((s) => (
-                      <NavLink
-                        key={s.path}
-                        to={s.path}
-                        end={s.path === "/"}
-                        title={sidebarCollapsed ? s.title : undefined}
-                        onMouseEnter={() => prefetchRoute(s.path)}
-                        onFocus={() => prefetchRoute(s.path)}
-                        className={({ isActive }) =>
-                          isActive ? "active" : ""
-                        }
+                {navGroups.map((group) => {
+                  const normalizedQuery = sidebarQuery.trim().toLocaleLowerCase("ru");
+                  const items = normalizedQuery
+                    ? group.items.filter((item) =>
+                        item.title.toLocaleLowerCase("ru").includes(normalizedQuery),
+                      )
+                    : group.items;
+                  if (!items.length) return null;
+                  const containsActive = items.some((item) =>
+                    item.path === "/"
+                      ? location.pathname === "/"
+                      : location.pathname.startsWith(item.path),
+                  );
+                  const isCollapsed =
+                    !normalizedQuery &&
+                    !sidebarCollapsed &&
+                    !containsActive &&
+                    Boolean(collapsedGroups[group.id]);
+                  return (
+                    <div key={group.id} className="nav-group">
+                      <button
+                        type="button"
+                        className="nav-group-toggle"
+                        aria-expanded={!isCollapsed}
+                        onClick={() => toggleNavGroup(group.id)}
                       >
-                        <s.icon size={18} stroke={1.6} />
-                        <span>{s.title}</span>
-                        {s.path === "/" && (
-                          <IconChevronRight size={13} className="nav-arrow" />
-                        )}
-                      </NavLink>
-                    ))}
-                  </div>
-                ))}
+                        <span>
+                          {group.label} ({items.length})
+                        </span>
+                        <IconChevronDown
+                          size={12}
+                          style={{
+                            transform: isCollapsed ? "rotate(-90deg)" : undefined,
+                            transition: "transform 140ms ease",
+                          }}
+                        />
+                      </button>
+                      {!isCollapsed &&
+                        items.map((s) => (
+                          <NavLink
+                            key={s.path}
+                            to={s.path}
+                            end={s.path === "/"}
+                            title={sidebarCollapsed ? s.title : undefined}
+                            onMouseEnter={() => prefetchRoute(s.path)}
+                            onFocus={() => prefetchRoute(s.path)}
+                            className={({ isActive }) =>
+                              isActive ? "active" : ""
+                            }
+                          >
+                            <s.icon size={18} stroke={1.6} />
+                            <span>{s.title}</span>
+                            {s.path === "/" && (
+                              <IconChevronRight size={13} className="nav-arrow" />
+                            )}
+                          </NavLink>
+                        ))}
+                    </div>
+                  );
+                })}
               </nav>
               <div className="sidebar-footer">
                 {(!tenant || tenant.fullDashboard === true) && (
@@ -1060,7 +1160,9 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                   <IconMenu2 />
                 </button>
                 <div className="breadcrumb">
-                  Рабочее пространство <IconChevronRight size={14} />
+                  <span className="breadcrumb-prefix">
+                    Рабочее пространство <IconChevronRight size={14} />
+                  </span>
                   <strong>{title}</strong>
                 </div>
                 <div className="topbar-actions">
@@ -1074,6 +1176,28 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                     <IconSearch size={15} />
                     <span>Поиск…</span>
                     <kbd>Ctrl+K</kbd>
+                  </button>
+                  <button
+                    type="button"
+                    className={
+                      "topbar-glass-btn" +
+                      (glassStyle === "glass" ? " is-active" : "")
+                    }
+                    onClick={toggleGlassStyle}
+                    title={
+                      glassStyle === "glass"
+                        ? "Переключить на стандартный стиль"
+                        : "Включить эффект жидкого стекла"
+                    }
+                    aria-label={
+                      glassStyle === "glass"
+                        ? "Переключить на стандартный стиль"
+                        : "Включить эффект жидкого стекла"
+                    }
+                    aria-pressed={glassStyle === "glass"}
+                  >
+                    <IconSparkles size={15} />
+                    <span>Стекло</span>
                   </button>
                   <button
                     type="button"
@@ -1101,7 +1225,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                         : meta.user.id
                     }
                   />
-                  {canAssistant && !overviewWorkspace && <AssistantToggle />}
+                  {canAssistant && (!overviewWorkspace || compactFilters) && <AssistantToggle />}
                 </div>
               </header>
               {currentAllowed &&
@@ -1119,17 +1243,75 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                 !["deposits", "management", "profile", "profit-loss"].includes(
                   currentSection,
                 ) && (
-                  <div className="filterbar">
-                    {location.pathname === "/" && (
+                  <>
+                    <div className="mobile-filter-capsule">
                       <button
-                        className="mobile-menu overview-menu"
-                        onClick={() => setMobile(true)}
-                        aria-label="Открыть меню"
+                        type="button"
+                        className="mobile-filter-pill mobile-filter-pill-venue"
+                        aria-expanded={mobileFiltersOpen}
+                        onClick={() => setMobileFiltersOpen(true)}
                       >
-                        <IconMenu2 />
+                        <IconBuildingStore size={14} />
+                        <span>
+                          {networkPrices
+                            ? "Вся сеть · закупки"
+                            : restaurantSelectionLabel(scope.venues, scope.selected, salesDefault)}
+                        </span>
+                        <IconChevronDown size={13} />
                       </button>
+                      {location.pathname !== "/purchase-prices" && (
+                        <button
+                          type="button"
+                          className="mobile-filter-pill"
+                          aria-expanded={mobileFiltersOpen}
+                          onClick={() => setMobileFiltersOpen(true)}
+                        >
+                          <IconCalendar size={14} />
+                          <span>
+                            {start && end
+                              ? start === end
+                                ? start.slice(5).split("-").reverse().join(".")
+                                : `${start.slice(5).split("-").reverse().join(".")}–${end.slice(5).split("-").reverse().join(".")}`
+                              : "Период"}
+                          </span>
+                          <IconChevronDown size={13} />
+                        </button>
+                      )}
+                    </div>
+                    {mobileFiltersOpen && (
+                      <button
+                        type="button"
+                        className="mobile-filter-backdrop"
+                        aria-label="Закрыть фильтры"
+                        onClick={() => setMobileFiltersOpen(false)}
+                      />
                     )}
-                    {location.pathname === "/purchase-prices" && !warehousePrices ? (
+                    <div
+                      className={
+                        "filterbar" +
+                        (mobileFiltersOpen ? " is-mobile-open" : "")
+                      }
+                    >
+                      <div className="mobile-filter-sheet-head">
+                        <strong>{location.pathname === "/purchase-prices" ? "Закупочные цены" : "Фильтры и период"}</strong>
+                        <button
+                          type="button"
+                          className="mobile-filter-sheet-done"
+                          onClick={() => setMobileFiltersOpen(false)}
+                        >
+                          Готово
+                        </button>
+                      </div>
+                      {location.pathname === "/" && (
+                        <button
+                          className="mobile-menu overview-menu"
+                          onClick={() => setMobile(true)}
+                          aria-label="Открыть меню"
+                        >
+                          <IconMenu2 />
+                        </button>
+                      )}
+                    {networkPrices ? (
                       <span className="muted">
                         Закупочные цены по сети · все доступные заведения
                       </span>
@@ -1211,67 +1393,70 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                           <div className="period-presets" role="group" aria-label="Быстрые периоды">
                             <button
                               type="button"
-                              className="reset-date"
+                              className="period-preset-btn"
                               onClick={() => applyPreset("yesterday")}
                             >
                               Вчера
                             </button>
                             <button
                               type="button"
-                              className="reset-date"
+                              className="period-preset-btn"
                               onClick={() => applyPreset("last7")}
                             >
                               7 дней
                             </button>
                             <button
                               type="button"
-                              className="reset-date"
+                              className="period-preset-btn"
                               onClick={() => applyPreset("thisMonth")}
                             >
                               Месяц
                             </button>
                             <button
                               type="button"
-                              className="reset-date"
+                              className="period-preset-btn"
                               onClick={() => applyPreset("prevMonth")}
                             >
                               Прошлый
                             </button>
+                            {meta.sales_dates.length > 0 && (
+                              <button
+                                type="button"
+                                className="period-preset-btn"
+                                onClick={() => {
+                                  const d = meta.sales_dates[0];
+                                  if (d) applyPeriod(d, d);
+                                }}
+                              >
+                                Последний день OLAP
+                              </button>
+                            )}
+                            {meta.live_sales_enabled &&
+                              (location.pathname === "/" ||
+                                salesWorkspace) && (
+                                <button
+                                  type="button"
+                                  className="period-preset-btn"
+                                  onClick={() => {
+                                    if (meta.today)
+                                      applyPeriod(meta.today, meta.today);
+                                  }}
+                                >
+                                  Сегодня · iiko
+                                </button>
+                              )}
                           </div>
                         )}
-                        {meta.sales_dates.length > 0 && (
-                          <button
-                            className="reset-date"
-                            onClick={() => {
-                              const d = meta.sales_dates[0];
-                              if (d) applyPeriod(d, d);
-                            }}
-                          >
-                            Последний день OLAP
-                          </button>
-                        )}
-                        {meta.live_sales_enabled &&
-                          (location.pathname === "/" ||
-                            salesWorkspace) && (
-                            <button
-                              className="reset-date"
-                              onClick={() => {
-                                if (meta.today)
-                                  applyPeriod(meta.today, meta.today);
-                              }}
-                            >
-                              Сегодня · iiko
-                            </button>
-                          )}
                       </>
                     )}
                     {overviewWorkspace && (
                       <div className="overview-toolbar">
                         <div id="overview-toolbar" />
-                        {canAssistant && <AssistantToggle />}
+                        {canAssistant && !compactFilters && <AssistantToggle />}
                       </div>
                     )}
-                  </div>
+                    </div>
+                  </>
                 )}
               <ContentLayout>
                 <main className="content">

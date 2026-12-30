@@ -653,12 +653,96 @@
     font-size: 23px;
   }
 }
+@media (max-width: 720px) {
+  .is-overview .topbar {
+    display: flex;
+  }
+  .is-overview .overview-menu {
+    display: none;
+  }
+  .is-overview .filterbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 10px 14px;
+    min-height: 0;
+  }
+  .is-overview .restaurant-select {
+    flex-basis: auto;
+    min-width: 0;
+    width: 100%;
+  }
+  .is-overview .date-filter {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto minmax(0, 1fr) 36px;
+    gap: 6px;
+    justify-content: stretch;
+    width: 100%;
+  }
+  .is-overview .date-filter input {
+    max-width: none;
+    width: 100%;
+    min-width: 0;
+    padding: 6px 8px;
+  }
+  .is-overview .overview-toolbar {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+    flex: none;
+  }
+  .is-overview #overview-toolbar .mantine-Select-root {
+    grid-column: 1 / 6;
+    width: 100%;
+  }
+  .is-overview .overview-bell {
+    grid-column: 6 / 7;
+    margin-left: 0;
+    min-height: 34px;
+    width: 100%;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border);
+  }
+  .is-overview .overview-toolbar .mantine-Button-root {
+    grid-column: span 3;
+    width: 100%;
+    min-height: 36px;
+  }
+  .is-overview .overview-toolbar:not(:has(.site-assistant-toggle)) .mantine-Button-root {
+    grid-column: 1 / -1;
+  }
+  .is-overview .workspace-body.overview-layout > .content {
+    padding: 12px 14px 24px;
+  }
+  .is-overview .overview-layout .workspace-right {
+    margin: 0 14px 16px;
+  }
+  .is-overview .overview-layout .overview-chart-tools {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .is-overview .overview-layout .overview-chart-tools .mantine-SegmentedControl-root {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .is-overview .overview-layout .overview-chart-tools .mantine-SegmentedControl-label {
+    padding: 6px 5px;
+    font-size: 11px;
+  }
+  .is-overview .overview-layout .overview-chart-tools > button {
+    align-self: flex-start;
+  }
+}
 @media (max-width: 560px) {
   .is-overview .overview-layout .assistant-rail {
     height: 100dvh;
   }
   .is-overview .overview-layout .overview-greeting h1 {
-    font-size: 23px;
+    font-size: 21px;
   }
   .overview-leaders {
     display: block;
@@ -676,30 +760,26 @@
     gap: 4px 10px;
   }
   .is-overview .overview-layout .overview-kpis {
-    gap: 9px;
+    gap: 8px;
   }
   .is-overview .overview-layout .kpi-card {
-    padding: 12px;
+    padding: 11px;
+    min-height: 116px;
   }
   .is-overview .overview-layout .kpi-card > strong {
-    font-size: 20px;
+    font-size: clamp(15px, 4.3vw, 20px);
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   .is-overview .overview-layout .kpi-card > small {
     font-size: 10px;
   }
   .is-overview .overview-layout .overview-restaurants table {
-    min-width: 510px;
+    min-width: 440px;
   }
   .overview-coverage {
     display: block;
     line-height: 1.6;
-  }
-  .is-overview .filterbar {
-    padding: 12px;
-  }
-  .is-overview .date-filter {
-    justify-content: flex-end;
-    flex: 1;
   }
 }
 

@@ -227,6 +227,10 @@ try {
     .waitForResponse((response) => new URL(response.url()).pathname === "/api/me")
     .then((response) => response.json());
   await page.goto("https://client.example.test/profile");
+  const system = page.getByRole("button", { name: /Справочники и система/ });
+  await system.waitFor();
+  assert.equal(await system.getAttribute("aria-expanded"), "false");
+  await system.click();
   await page.getByRole("link", { name: "Управление", exact: true }).waitFor();
   await page
     .getByRole("heading", { name: "Мой профиль", exact: true })

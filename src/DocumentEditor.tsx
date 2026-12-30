@@ -306,7 +306,17 @@ export function DocumentEditor({
                 searchable
                 data={stores.map((s) => ({ value: s.id, label: s.name }))}
                 value={value.store_id || null}
-                onChange={(id) => update({ ...value, store_id: id || "" })}
+                onChange={(id) =>
+                  update({
+                    ...value,
+                    store_id: id || "",
+                    ...(kind === "waybill" &&
+                    id &&
+                    id === value.counteragent_id
+                      ? { counteragent_id: "" }
+                      : {}),
+                  })
+                }
                 disabled={busy || uncertain || mode === "edit"}
               />
               {kind === "waybill" ? (

@@ -1,0 +1,589 @@
+/* ==========================================================================
+   Chaika Team · Liquid Glass Theme + Dynamic Single-Line Metric Typography
+   Strictly scoped to .app-shell (never leaks into isolated SaasAdmin).
+   ========================================================================== */
+
+/* ---- 1. Dynamic Single-Line Metric Typography (both Glass & Standard) ---- */
+.kpi-card,
+.indicator-card,
+.shift-order,
+.shift-summary > div,
+.plan-fact-metric,
+.pl-metric {
+  container-type: inline-size;
+}
+
+.kpi-card > strong,
+.is-overview .overview-layout .kpi-card > strong {
+  font-size: clamp(14px, 12.2cqi, 24px);
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.kpi-card > strong[data-len="md"],
+.is-overview .overview-layout .kpi-card > strong[data-len="md"] {
+  font-size: clamp(12.5px, 10.2cqi, 21px);
+}
+.kpi-card > strong[data-len="lg"],
+.is-overview .overview-layout .kpi-card > strong[data-len="lg"] {
+  font-size: clamp(11px, 8.6cqi, 18px);
+}
+
+.kpi-top {
+  font-size: clamp(10px, 7cqi, 12px);
+}
+.kpi-top > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kpi-card > small,
+.overview-kpis .overview-delta {
+  font-size: clamp(9.5px, 6.6cqi, 11px);
+}
+
+.indicator-label {
+  font-size: clamp(10px, 7.2cqi, 12px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.indicator-current {
+  font-size: clamp(15px, 12.5cqi, 24px);
+  line-height: 1.18;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
+}
+.indicator-current[data-len="md"] {
+  font-size: clamp(13px, 10.4cqi, 21px);
+}
+.indicator-current[data-len="lg"] {
+  font-size: clamp(11.5px, 8.8cqi, 18px);
+}
+.indicator-previous {
+  font-size: clamp(10px, 7.6cqi, 13px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shift-order b {
+  font-size: clamp(14px, 12cqi, 20px);
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.shift-order b[data-len="md"] {
+  font-size: clamp(12.5px, 10cqi, 18px);
+}
+.shift-order b[data-len="lg"] {
+  font-size: clamp(11px, 8.5cqi, 16px);
+}
+.shift-summary dd {
+  font-size: clamp(14px, 11cqi, 22px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.shift-summary-main dd {
+  font-size: clamp(18px, 12cqi, 30px);
+}
+
+/* ---- 2. Sidebar Quick Search & Collapsible Groups ---- */
+.sidebar-search {
+  margin: 0 2px 10px;
+}
+.sidebar-search input {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font-size: 12px;
+}
+.sidebar-search input::placeholder {
+  color: var(--muted);
+}
+.sidebar-search input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.app-shell.sidebar-collapsed .sidebar-search {
+  display: none;
+}
+
+.nav-group-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 5px 12px 3px;
+  font-size: 9px;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: #687d99;
+  text-align: left;
+}
+.nav-group-toggle:hover {
+  color: var(--text);
+}
+.app-shell.sidebar-collapsed .nav-group-toggle {
+  display: none;
+}
+
+/* ---- 3. Mobile 1-Row Filter Capsule + Bottom Sheet (Variant B) ---- */
+.mobile-filter-capsule {
+  display: none;
+}
+.mobile-filter-backdrop {
+  display: none;
+}
+.mobile-filter-sheet-head {
+  display: none;
+}
+@media (max-width: 1080px) {
+  .topbar-search-btn > span,
+  .topbar-search-btn kbd {
+    display: none;
+  }
+  .topbar .support-trigger,
+  .topbar .site-assistant-toggle,
+  .topbar .topbar-search-btn {
+    width: 36px;
+    height: 36px;
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .topbar .support-trigger .mantine-Button-label,
+  .topbar .site-assistant-toggle .mantine-Button-label {
+    display: none;
+  }
+  .topbar .mantine-Button-section {
+    margin-inline: 0;
+  }
+  .topbar .breadcrumb > strong {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+@media (max-width: 720px) {
+  .mobile-filter-capsule {
+    display: flex;
+    gap: 8px;
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+  }
+  .mobile-filter-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    min-height: 36px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    font-size: 12px;
+    min-width: 0;
+  }
+  .mobile-filter-pill-venue {
+    flex: 1;
+  }
+  .mobile-filter-pill > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mobile-filter-pill > svg {
+    flex-shrink: 0;
+    color: var(--muted);
+  }
+
+  .filterbar:not(.is-mobile-open),
+  .is-overview .filterbar:not(.is-mobile-open) {
+    display: none;
+  }
+  .mobile-filter-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(3, 8, 18, 0.56);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    border: 0;
+    padding: 0;
+  }
+  .filterbar.is-mobile-open,
+  .is-overview .filterbar.is-mobile-open {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 61;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    max-height: 85dvh;
+    overflow-y: auto;
+    padding: 12px 16px max(18px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+    border-bottom: 0;
+    border-radius: 24px 24px 0 0;
+    box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.42);
+  }
+  .mobile-filter-sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .mobile-filter-sheet-head strong {
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .mobile-filter-sheet-done {
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--accent);
+    background: rgba(62, 198, 230, 0.16);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+  }
+}
+
+/* ---- 4. Mobile ABC/XYZ Cards (replaces wide 8-col table on phones) ---- */
+.menu-mobile-list {
+  display: none;
+}
+@media (max-width: 720px) {
+  .menu-desktop-table {
+    display: none;
+  }
+  .menu-mobile-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 0 12px 14px;
+  }
+  .menu-mobile-sort {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .menu-mobile-sort button {
+    padding-inline: 8px;
+  }
+  .menu-mobile-head strong {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .menu-mobile-card {
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--panel);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .menu-mobile-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .menu-mobile-badges {
+    display: flex;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .menu-mobile-metrics {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+    font-size: 11px;
+  }
+  .menu-mobile-metrics > div {
+    grid-column: span 2;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .menu-mobile-metrics > div:nth-child(2),
+  .menu-mobile-metrics > div:nth-child(3) {
+    grid-column: span 3;
+    grid-row: 1;
+  }
+  .menu-mobile-metrics small {
+    color: var(--muted);
+    font-size: 10px;
+  }
+  .menu-mobile-metrics strong {
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* ---- 5. Liquid Glass Theme Surface & Refraction Tokens ---- */
+.topbar-glass-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 11px;
+}
+.topbar-glass-btn:hover,
+.topbar-glass-btn.is-active {
+  border-color: var(--accent);
+  color: var(--text);
+}
+@media (max-width: 720px) {
+  .topbar-glass-btn {
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0;
+  }
+  .topbar-glass-btn > span {
+    display: none;
+  }
+}
+
+/* Dark Liquid Glass */
+.app-shell.ui-glass {
+  --lg-bg: radial-gradient(circle at 14% 4%, #102b46 0%, #071120 46%, #050a14 100%);
+  --lg-card-bg: linear-gradient(148deg, rgba(255, 255, 255, 0.095) 0%, rgba(255, 255, 255, 0.028) 100%);
+  --lg-card-border: rgba(255, 255, 255, 0.14);
+  --lg-card-shadow: 0 10px 28px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  --lg-float-bg: linear-gradient(180deg, rgba(15, 28, 46, 0.78), rgba(9, 18, 32, 0.88));
+  --lg-float-shadow: 0 12px 32px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.26);
+  --lg-input-bg: rgba(255, 255, 255, 0.07);
+  --lg-pill-bg: rgba(255, 255, 255, 0.065);
+  --lg-pill-active-bg: linear-gradient(135deg, rgba(62, 198, 230, 0.34), rgba(45, 212, 191, 0.20));
+  --lg-pill-active-border: rgba(125, 235, 250, 0.52);
+  --lg-pill-active-text: #ffffff;
+  --lg-thead-bg: rgba(15, 28, 46, 0.88);
+  --lg-blur: blur(22px) saturate(185%);
+  --border: rgba(255, 255, 255, 0.13);
+  background: var(--lg-bg);
+  position: relative;
+}
+
+/* Light Frosted Glass ("молочное стекло" with high daytime contrast) */
+:root[data-mantine-color-scheme="light"] .app-shell.ui-glass {
+  --lg-bg: radial-gradient(circle at 14% 4%, #d9edff 0%, #ecf4fc 48%, #e5eef8 100%);
+  --lg-card-bg: linear-gradient(148deg, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.56) 100%);
+  --lg-card-border: rgba(255, 255, 255, 0.86);
+  --lg-card-shadow: 0 8px 22px rgba(17, 45, 78, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  --lg-float-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.86), rgba(242, 248, 255, 0.82));
+  --lg-float-shadow: 0 10px 28px rgba(17, 45, 78, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  --lg-input-bg: rgba(255, 255, 255, 0.82);
+  --lg-pill-bg: rgba(255, 255, 255, 0.68);
+  --lg-pill-active-bg: linear-gradient(135deg, rgba(11, 137, 166, 0.18), rgba(13, 148, 120, 0.14));
+  --lg-pill-active-border: rgba(11, 137, 166, 0.50);
+  --lg-pill-active-text: #064e61;
+  --lg-thead-bg: rgba(244, 249, 255, 0.92);
+  --border: rgba(15, 31, 51, 0.11);
+}
+
+/* Daytime high-contrast semantic colors in Light Liquid Glass */
+:root[data-mantine-color-scheme="light"] .app-shell.ui-glass .overview-delta.positive,
+:root[data-mantine-color-scheme="light"] .app-shell.ui-glass .price-fall {
+  color: #087a62;
+}
+:root[data-mantine-color-scheme="light"] .app-shell.ui-glass .overview-delta.negative,
+:root[data-mantine-color-scheme="light"] .app-shell.ui-glass .overview-rise,
+:root[data-mantine-color-scheme="light"] .app-shell.ui-glass .price-rise {
+  color: #c42843;
+}
+:root[data-mantine-color-scheme="light"] .app-shell.ui-glass .indicator-current,
+:root[data-mantine-color-scheme="light"] .app-shell.ui-glass .shift-summary-main dd,
+:root[data-mantine-color-scheme="light"] .app-shell.ui-glass .overview-chart-value strong,
+:root[data-mantine-color-scheme="light"] .app-shell.ui-glass .report-summary strong {
+  color: #0f1f33;
+}
+:root[data-mantine-color-scheme="light"] .app-shell.ui-glass .indicator-previous {
+  color: #087a62;
+}
+:root[data-mantine-color-scheme="light"] .app-shell.ui-glass .shift-summary > .shift-summary-main {
+  background: linear-gradient(135deg, rgba(11, 137, 166, 0.14), rgba(13, 148, 120, 0.10));
+}
+:root[data-mantine-color-scheme="light"] .app-shell.ui-glass .overview-notifications {
+  background: linear-gradient(148deg, rgba(255, 240, 244, 0.88), rgba(255, 255, 255, 0.72));
+  border-color: rgba(196, 40, 67, 0.24);
+}
+:root[data-mantine-color-scheme="light"] .app-shell.ui-glass .overview-notifications h2,
+:root[data-mantine-color-scheme="light"] .app-shell.ui-glass .overview-alert-text strong {
+  color: #8f1d32;
+}
+:root[data-mantine-color-scheme="light"] .app-shell.ui-glass .overview-alert-text > span {
+  color: #4b627a;
+}
+
+/* Floating Glass Chrome (true backdrop-filter blur ONLY on floating chrome) */
+.app-shell.ui-glass .sidebar,
+.app-shell.ui-glass .topbar,
+.app-shell.ui-glass .filterbar,
+.app-shell.ui-glass .mobile-filter-capsule,
+.app-shell.ui-glass .assistant-card,
+.app-shell.ui-glass .document-panel {
+  background: var(--lg-float-bg);
+  backdrop-filter: var(--lg-blur);
+  -webkit-backdrop-filter: var(--lg-blur);
+  border-color: var(--lg-card-border);
+  box-shadow: var(--lg-float-shadow);
+}
+.app-shell.ui-glass .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+
+/* Lightweight Glass Cards (60 FPS: gradient + specular top edge, zero heavy blur per card) */
+.app-shell.ui-glass .panel,
+.app-shell.ui-glass .kpi-card,
+.app-shell.ui-glass .indicator-card,
+.app-shell.ui-glass .action-card,
+.app-shell.ui-glass .shift-venue,
+.app-shell.ui-glass .shift-order,
+.app-shell.ui-glass .shift-order-group,
+.app-shell.ui-glass .management-card,
+.app-shell.ui-glass .warehouse-card,
+.app-shell.ui-glass .pl-metric,
+.app-shell.ui-glass .menu-mobile-card,
+.app-shell.ui-glass .price-summary > div,
+.app-shell.ui-glass .mobile-item-draft-row {
+  background: var(--lg-card-bg);
+  border-color: var(--lg-card-border);
+  box-shadow: var(--lg-card-shadow);
+  border-radius: 18px;
+}
+.app-shell.ui-glass .shift-order,
+.app-shell.ui-glass .shift-venue,
+.app-shell.ui-glass .shift-order-group,
+.app-shell.ui-glass .menu-mobile-card,
+.app-shell.ui-glass .mobile-item-draft-row {
+  border-radius: 14px;
+}
+.app-shell.ui-glass .shift-summary > div {
+  background: transparent;
+}
+.app-shell.ui-glass .shift-summary {
+  background: var(--lg-card-bg);
+}
+
+/* Glass Pills, Inputs, Active States & Sticky Table Headers */
+.app-shell.ui-glass .restaurant-picker-trigger,
+.app-shell.ui-glass .date-filter input,
+.app-shell.ui-glass .sidebar-search input,
+.app-shell.ui-glass .data-notice {
+  background: var(--lg-input-bg);
+  border-color: var(--lg-card-border);
+  border-radius: 12px;
+}
+.app-shell.ui-glass .period-preset-btn,
+.app-shell.ui-glass .period-step-btn,
+.app-shell.ui-glass .topbar-search-btn,
+.app-shell.ui-glass .topbar-theme-btn,
+.app-shell.ui-glass .topbar-glass-btn,
+.app-shell.ui-glass .mobile-filter-pill,
+.app-shell.ui-glass .shift-group-controls button {
+  background: var(--lg-pill-bg);
+  border-color: var(--lg-card-border);
+  border-radius: 999px;
+}
+.app-shell.ui-glass .sidebar nav a.active,
+.app-shell.ui-glass .profile-nav-link.active,
+.app-shell.ui-glass .topbar-glass-btn.is-active,
+.app-shell.ui-glass .shift-group-controls button[aria-pressed="true"],
+.app-shell.ui-glass .shift-venue[aria-pressed="true"],
+.app-shell.ui-glass .shift-order[aria-current="true"],
+.app-shell.ui-glass .menu-quad-card.is-active {
+  background: var(--lg-pill-active-bg);
+  border-color: var(--lg-pill-active-border);
+  color: var(--lg-pill-active-text);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+.app-shell.ui-glass .sidebar nav a,
+.app-shell.ui-glass .profile-nav-link {
+  border-radius: 12px;
+}
+.app-shell.ui-glass thead {
+  background: var(--lg-thead-bg);
+}
+.app-shell.ui-glass thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--lg-thead-bg);
+}
+
+/* Mantine Floating Portals (Modals, Drawers, Popovers) when Liquid Glass is active */
+body:has(.app-shell.ui-glass) .mantine-Modal-content,
+body:has(.app-shell.ui-glass) .mantine-Drawer-content,
+body:has(.app-shell.ui-glass) .mantine-Popover-dropdown,
+body:has(.app-shell.ui-glass) .mantine-Menu-dropdown {
+  backdrop-filter: blur(24px) saturate(185%);
+  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  border-radius: 18px;
+}
+:root:not([data-mantine-color-scheme="light"]) body:has(.app-shell.ui-glass) .mantine-Modal-content,
+:root:not([data-mantine-color-scheme="light"]) body:has(.app-shell.ui-glass) .mantine-Drawer-content,
+:root:not([data-mantine-color-scheme="light"]) body:has(.app-shell.ui-glass) .mantine-Popover-dropdown,
+:root:not([data-mantine-color-scheme="light"]) body:has(.app-shell.ui-glass) .mantine-Menu-dropdown {
+  background: rgba(14, 26, 44, 0.88);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+:root[data-mantine-color-scheme="light"] body:has(.app-shell.ui-glass) .mantine-Modal-content,
+:root[data-mantine-color-scheme="light"] body:has(.app-shell.ui-glass) .mantine-Drawer-content,
+:root[data-mantine-color-scheme="light"] body:has(.app-shell.ui-glass) .mantine-Popover-dropdown,
+:root[data-mantine-color-scheme="light"] body:has(.app-shell.ui-glass) .mantine-Menu-dropdown {
+  background: rgba(249, 252, 255, 0.90);
+  border-color: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 16px 40px rgba(17, 45, 78, 0.14), inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+/* Respect OS "Reduce Transparency" accessibility setting */
+@media (prefers-reduced-transparency: reduce) {
+  .app-shell.ui-glass .sidebar,
+  .app-shell.ui-glass .topbar,
+  .app-shell.ui-glass .filterbar,
+  .app-shell.ui-glass .mobile-filter-capsule,
+  .app-shell.ui-glass .assistant-card,
+  .app-shell.ui-glass .document-panel,
+  body:has(.app-shell.ui-glass) .mantine-Modal-content,
+  body:has(.app-shell.ui-glass) .mantine-Drawer-content,
+  body:has(.app-shell.ui-glass) .mantine-Popover-dropdown,
+  body:has(.app-shell.ui-glass) .mantine-Menu-dropdown {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: var(--panel);
+  }
+}

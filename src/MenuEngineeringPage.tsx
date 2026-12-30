@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Alert, Badge, Button, Group, SegmentedControl, TextInput } from "@mantine/core";
+import { Alert, Badge, Button, NativeSelect, SegmentedControl, TextInput } from "@mantine/core";
 import { IconDownload, IconSearch } from "@tabler/icons-react";
 import { useWorkspace } from "./App";
 import { money, number } from "./api";
@@ -150,10 +150,11 @@ export default function MenuEngineeringPage() {
             </div>
 
             <section className="panel">
-              <div className="panel-heading" style={{ flexWrap: "wrap", gap: 12 }}>
-                <Group gap="sm" wrap="wrap">
+              <div className="panel-heading menu-panel-heading">
+                <div className="menu-filters">
                   <TextInput
                     size="xs"
+                    className="menu-filters-search"
                     placeholder="Поиск блюда…"
                     leftSection={<IconSearch size={14} />}
                     value={search}
@@ -182,8 +183,8 @@ export default function MenuEngineeringPage() {
                       { value: "Z", label: "Z" },
                     ]}
                   />
-                </Group>
-                <span className="muted">
+                </div>
+                <span className="muted menu-filters-meta">
                   Показано {filtered.length} из {data.summary.dish_count} ·
                   Средняя прибыль на порцию:{" "}
                   {data.summary.avg_unit_profit !== null
@@ -191,7 +192,7 @@ export default function MenuEngineeringPage() {
                     : "—"}
                 </span>
               </div>
-              <div className="table-scroll">
+              <div className="table-scroll menu-desktop-table">
                 <table className="data-table">
                   <thead>
                     <tr>
@@ -288,6 +289,86 @@ export default function MenuEngineeringPage() {
                     ))}
                   </tbody>
                 </table>
+                {!filtered.length && (
+                  <div className="empty">По выбранным фильтрам блюд не найдено.</div>
+                )}
+              </div>
+              <div className="menu-mobile-list">
+                <div className="menu-mobile-sort">
+                  <NativeSelect
+                    aria-label="Сортировка блюд"
+                    value={sortBy}
+                    data={[
+                      { value: "revenue", label: "Выручка, ₽" },
+                      { value: "quantity", label: "Порций" },
+                      { value: "gross_profit", label: "Прибыль, ₽" },
+                      { value: "margin_pct", label: "Маржа, %" },
+                      { value: "markup_pct", label: "Наценка, %" },
+                    ]}
+                    onChange={(event) => toggleSort(event.currentTarget.value as SortKey)}
+                  />
+                  <Button variant="light" onClick={() => toggleSort(sortBy)}>
+                    {sortDir === "desc" ? "↓ По убыванию" : "↑ По возрастанию"}
+                  </Button>
+                </div>
+                {filtered.map((row, idx) => (
+                  <article
+                    key={row.dish_id ?? `m-${row.dish_name}-${idx}`}
+                    className="menu-mobile-card"
+                  >
+                    <div className="menu-mobile-head">
+                      <strong className="strong">{row.dish_name}</strong>
+                      <div className="menu-mobile-badges">
+                        {row.quadrant === "unknown" ? (
+                          <Badge color="gray" variant="light" size="xs">
+                            Нет с/с
+                          </Badge>
+                        ) : (
+                          <Badge
+                            color={QUADRANT_META[row.quadrant].badgeColor}
+                            variant="light"
+                            size="xs"
+                          >
+                            {QUADRANT_META[row.quadrant].label}
+                          </Badge>
+                        )}
+                        <Badge variant="outline" color="gray" size="xs">
+                          {row.abc_revenue} / {coverage.xyz ? row.xyz : "—"}
+                        </Badge>
+                      </div>
+                    </div>
+                    <div className="menu-mobile-metrics">
+                      <div>
+                        <small>Порций</small>
+                        <strong>{number(row.quantity)}</strong>
+                      </div>
+                      <div>
+                        <small>Выручка</small>
+                        <strong>{money(row.revenue)} ₽</strong>
+                      </div>
+                      <div>
+                        <small>Прибыль</small>
+                        <strong>{money(row.gross_profit)} ₽</strong>
+                      </div>
+                      <div>
+                        <small>Наценка</small>
+                        <strong>
+                          {row.markup_pct !== null
+                            ? `${Number(row.markup_pct).toFixed(0)}%`
+                            : "—"}
+                        </strong>
+                      </div>
+                      <div>
+                        <small>Маржа</small>
+                        <strong>
+                          {row.margin_pct !== null
+                            ? `${Number(row.margin_pct).toFixed(1)}%`
+                            : "—"}
+                        </strong>
+                      </div>
+                    </div>
+                  </article>
+                ))}
                 {!filtered.length && (
                   <div className="empty">По выбранным фильтрам блюд не найдено.</div>
                 )}

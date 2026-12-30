@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Alert, Button, Group, Loader, NumberInput, Stack, Text, TextInput } from "@mantine/core";
+import { Alert, Button, Group, Loader, NumberInput, SimpleGrid, Stack, Text, TextInput } from "@mantine/core";
 import { api, getDisplayTimeZone, money } from "./api";
 import { useWorkspace } from "./App";
 import { useData } from "./useData";
@@ -51,7 +51,7 @@ function DepartmentPlan({ month, dept }: { month: string; dept: DeptPlan }) {
             {" "}· Загружено дней {dept.loaded_days} из {dept.days_in_month}
           </Text>
         </Group>
-        <Group grow align="flex-end" wrap="wrap" onChange={() => setSaved(false)}>
+        <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm" onChange={() => setSaved(false)}>
           <NumberInput
             label="План выручки, ₽"
             min={0} decimalScale={2} max={999999999999.99}
@@ -67,6 +67,8 @@ function DepartmentPlan({ month, dept }: { month: string; dept: DeptPlan }) {
             min={0} decimalScale={2} max={9999999999.99}
             value={average} disabled={busy} onChange={setAverage}
           />
+        </SimpleGrid>
+        <Group justify="flex-end">
           <Button size="xs" loading={busy} onClick={() => void save()}>Сохранить</Button>
         </Group>
         {error && <Alert color="red">{error}</Alert>}

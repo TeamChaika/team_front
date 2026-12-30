@@ -4,6 +4,7 @@ import { IconRefresh, IconSearch } from "@tabler/icons-react";
 import { api } from "./api";
 import { formatDisplayTime } from "./displayTimeZone";
 import { PageTitle } from "./pages";
+import { metricLengthBucket } from "./themePreference";
 import {
   allShiftOrders, groupShiftOrders, isCashShiftClosed, searchShiftOrder, shiftLastKnown, shiftOrders, shiftSnapshot, shiftTimestamp,
   shiftTotals, visibleShiftDiscount, type DisplayOrder, type ShiftGrouping, type ShiftMode, type ShiftPayload,
@@ -275,10 +276,10 @@ export default function ShiftNowPage() {
                   const venueOrders = modeOrders.filter((order) => order.source === item.source);
                   if (!venueOrders.length) return null;
                   return <section key={item.source} className="shift-order-venue"><h4>{item.name} <small>{venueOrders.length}</small></h4><div className={`shift-order-groups ${grouping === "table" ? "by-table" : ""}`}>
-                    {groupShiftOrders(venueOrders, grouping).map((group) => <section key={group.name} className="shift-order-group">{grouping !== "all" && <h5>{group.name} <small>{group.orders.length}</small></h5>}<div className="shift-order-grid">{group.orders.map((order) => <button type="button" key={order.key} className="shift-order" aria-current={selected?.key === order.key} onClick={() => { setSelectedKey(order.key); if (window.matchMedia("(max-width: 745px)").matches) setSheetOpen(true); }}>
+                    {groupShiftOrders(venueOrders, grouping).map((group) => <section key={group.name} className="shift-order-group">{grouping !== "all" && <h5>{group.name} <small>{group.orders.length}</small></h5>}<div className="shift-order-grid">{group.orders.map((order) => { const totalText = formatMoney(order.total); return <button type="button" key={order.key} className="shift-order" aria-current={selected?.key === order.key} onClick={() => { setSelectedKey(order.key); if (window.matchMedia("(max-width: 745px)").matches) setSheetOpen(true); }}>
                       <span className="shift-order-top"><strong>{orderTitle(order)}</strong><small>{order.mode === "closed" ? "Закрыт" : order.status === "Bill" ? "Счёт" : "Открыт"}</small></span>
-                      <b>{formatMoney(order.total)}</b><span className="shift-order-bottom">№ {order.number ?? "—"} · {shiftTimestamp(order.mode === "closed" ? order.closedAt : order.openedAt)}</span>
-                    </button>)}</div></section>)}
+                      <b data-len={metricLengthBucket(totalText)}>{totalText}</b><span className="shift-order-bottom">№ {order.number ?? "—"} · {shiftTimestamp(order.mode === "closed" ? order.closedAt : order.openedAt)}</span>
+                    </button>; })}</div></section>)}
                   </div></section>;
                 })}</section>;
               })}

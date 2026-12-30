@@ -111,6 +111,7 @@ export default function Support({
     <>
       <Button
         className="support-trigger"
+        aria-label="Сообщить о проблеме"
         variant="subtle"
         size="compact-sm"
         leftSection={<IconMessageExclamation size={18} />}

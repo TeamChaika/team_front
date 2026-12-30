@@ -36,6 +36,7 @@ import {
   type PriceReport,
 } from "./OverviewCards";
 import { type PriceChange } from "./PurchasePrices";
+import { metricLengthBucket } from "./themePreference";
 import "./overview.css";
 
 type Metric =
@@ -277,7 +278,13 @@ function Kpis({
                 <k.icon size={19} />
               </span>
             </div>
-            <strong>{t[k.key] === null ? "—" : `${money(t[k.key])} ₽`}</strong>
+            <strong
+              data-len={metricLengthBucket(
+                t[k.key] === null ? "—" : `${money(t[k.key])} ₽`,
+              )}
+            >
+              {t[k.key] === null ? "—" : `${money(t[k.key])} ₽`}
+            </strong>
             {compare && (
               <Delta
                 value={data.changes[k.key]}

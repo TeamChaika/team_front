@@ -251,12 +251,25 @@ export async function verifyWarehousePrices(context, meta, artifacts) {
       for (const expected of [store, "Учебная ферма", "+15%", "-8%", "0 кг", "09.10.2026", "04.10.2026", "02.10.2026"]) {
         assert.ok(content.includes(expected), expected + " in " + content);
       }
+      // Returning focus to the desktop row can leave the page scrolled below the sticky header.
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
       assert.ok(await page.evaluate(() => document.body.scrollWidth <= window.innerWidth + 1));
       const actions = await page.locator(".topbar-actions").boundingBox();
-      const picker = await page.locator(".restaurant-picker-trigger").boundingBox();
+      const trigger = page.locator(".restaurant-picker-trigger");
+      const venue = page.locator(".mobile-filter-pill-venue");
+      const picker = await (width < 700 ? venue : trigger).boundingBox();
+      if (width < 700) {
+        assert.match(await venue.innerText(), /Все рестораны/);
+        assert.equal(await page.locator(".mobile-filter-pill").count(), 1);
+        await venue.click();
+        await trigger.click();
+        await page.getByLabel("Поиск ресторанов").waitFor();
+        await page.keyboard.press("Escape");
+        await page.locator(".mobile-filter-sheet-done").click();
+      }
       assert.ok(actions.y + actions.height <= picker.y, "header actions overlap the restaurant picker");
       if (width < 700) assert.ok(await row.evaluate((r) => r.scrollWidth <= r.clientWidth + 1));
-      if (artifacts) await page.screenshot({path: artifacts + "/warehouse-" + width + ".png", fullPage:true});
+      if (artifacts) await page.screenshot({path: artifacts + "/warehouse-" + width + ".png", fullPage:true, animations:"disabled"});
       await row.getByRole("button",{name:/Динамика цены/}).click();
       const dialog=page.getByRole("dialog");
       const summary=dialog.getByRole("region",{name:"Сравнение закупочной цены"});
@@ -282,7 +295,13 @@ export async function verifyWarehousePrices(context, meta, artifacts) {
     await table.getByText(/0 кг/).waitFor({ timeout: 5000 });
     enabled = false;
     await page.goto("https://dashboard.chaika.team/purchase-prices?kind=warehouse");
+    const network = page.locator(".mobile-filter-pill-venue");
+    await network.waitFor();
+    assert.match(await network.innerText(), /Вся сеть/);
+    await network.click();
     await page.getByText("Закупочные цены по сети · все доступные заведения").waitFor();
+    assert.equal(await page.locator(".restaurant-picker-trigger").count(), 0);
+    await page.locator(".mobile-filter-sheet-done").click();
     await page.getByRole("heading",{name:"Закупочные цены · 1"}).waitFor();
     assert.equal(await page.locator(".warehouse-price-table").count(), 0);
     assert.deepEqual(errors,[]);

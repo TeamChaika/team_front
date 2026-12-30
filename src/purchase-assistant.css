@@ -113,8 +113,9 @@
   padding: 0 18px 13px;
   border-bottom: 1px solid #26394a;
   display: flex;
-  gap: 7px;
-  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 7px 10px;
+  align-items: center;
   overflow-wrap: anywhere;
 }
 .assistant-scope-dot {
@@ -411,13 +412,13 @@
 }
 @media (max-width: 720px) {
   .topbar-actions {
-    gap: 0;
+    gap: 6px;
   }
   .site-assistant-toggle {
     padding: 0 8px;
   }
   .workspace-body.with-assistant > .content {
-    padding-right: 16px;
+    padding-right: 14px;
   }
 }
 @media (max-width: 560px) {

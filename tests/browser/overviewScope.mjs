@@ -179,9 +179,14 @@ export async function verifyOverviewScope(context) {
     const originalViewport = page.viewportSize();
     for (const viewport of [originalViewport, { width: 390, height: 844 }]) {
       await page.setViewportSize(viewport);
+      if (viewport.width <= 720) {
+        assert.match(await page.locator(".mobile-filter-pill-venue").innerText(), /2 из 3/);
+        await page.locator(".mobile-filter-pill").last().click();
+      }
       assert.ok(await preset.isVisible(), "Overview quick period is visible");
       const bounds = await preset.boundingBox();
       assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= viewport.width);
+      if (viewport.width <= 720) await page.locator(".mobile-filter-sheet-done").click();
     }
     await page.setViewportSize(originalViewport);
     assert.deepEqual(await cards.allInnerTexts(), [

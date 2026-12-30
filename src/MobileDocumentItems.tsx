@@ -169,6 +169,7 @@ export function MobileDocumentItems({
                     : item.amount
                 }
                 disabled={disabled}
+                onFocus={(event) => event.currentTarget.select()}
                 onKeyDown={(event) => {
                   if (event.key === "Enter") event.preventDefault();
                 }}
@@ -332,6 +333,7 @@ export function MobileDocumentItems({
               inputMode="decimal"
               autoComplete="off"
               value={amount}
+              onFocus={(event) => event.currentTarget.select()}
               aria-invalid={!!amountError}
               aria-describedby={
                 amountError ? "mobile-document-amount-error" : undefined

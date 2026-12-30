@@ -29,6 +29,7 @@ export function AssistantToggle() {
   return (
     <Button
       id="site-assistant-trigger"
+      aria-label="ИИ-ассистент"
       variant="light"
       size="xs"
       leftSection={<IconMessageCircle size={17} />}

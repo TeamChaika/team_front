@@ -111,17 +111,58 @@
   .shift-summary > .shift-summary-main { grid-column: span 2; }
 }
 @media (max-width: 745px) {
-  .shift-now .page-title { align-items: start; }
+  .shift-now .page-title { align-items: stretch; }
   .shift-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .shift-summary > .shift-summary-main { grid-column: 1 / -1; }
-  .shift-summary > div { padding: 8px 10px; }
-  .shift-venues { padding: 8px; }
-  .shift-venue-grid { grid-template-columns: 1fr; gap: 6px; }
-  .shift-venue { grid-template-columns: minmax(0, 0.85fr) minmax(0, 2fr); align-items: center; gap: 8px; padding: 7px 8px; }
-  .shift-venue-all { min-height: 40px; }
+  .shift-summary > div { padding: 10px; }
+  .shift-venues { padding: 10px; }
+  .shift-venue-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .shift-venue { grid-template-columns: minmax(0, 1fr); align-items: start; gap: 6px; padding: 10px; }
+  .shift-venue-all { min-height: 36px; }
+  .shift-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 12px;
+  }
+  .shift-toolbar-title { margin-right: 0; justify-content: space-between; }
   .shift-toolbar .mantine-TextInput-root { width: 100%; }
-  .shift-toolbar .mantine-SegmentedControl-root { max-width: 100%; }
+  .shift-toolbar .mantine-SegmentedControl-root { width: 100%; max-width: 100%; }
+  .shift-group-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+  }
+  .shift-group-controls button {
+    min-height: 36px;
+    padding: 6px 8px;
+    text-align: center;
+    border-color: var(--border);
+    background: var(--panel);
+    font-size: 12px;
+  }
   .shift-list { max-height: none; padding: 12px; }
+  .shift-order-groups.by-table {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .shift-order-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .shift-order-groups.by-table .shift-order-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .shift-order-group { padding: 7px; }
+  .shift-order { padding: 9px; gap: 5px; }
+  .shift-order b { font-size: 16px; }
   .shift-detail { display: none; }
-  .shift-finances { grid-template-columns: 1fr 1fr; }
+  .shift-finances { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 340px) {
+  .shift-order-groups.by-table,
+  .shift-order-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
