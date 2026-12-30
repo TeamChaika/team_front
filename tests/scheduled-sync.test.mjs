@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   manualSyncControl,
+  showManualSyncResult,
   reconcileSyncRequests,
   syncRequestObserved,
 } from "../src/scheduledSyncModel.ts";
@@ -119,4 +120,36 @@ test("newer persisted request also settles optimistic state after returning to t
     ),
     false,
   );
+});
+
+test("hide only resolved manual errors and preserve request tracking and cooldown", () => {
+  const manual = {
+    ...task.manual,
+    state: "failed",
+    request_id: "failed-request",
+    error_code: "iiko_writeoffs_http_409",
+    can_run: false,
+    blocked_reason: "cooldown",
+    remaining_seconds: 45,
+  };
+  assert.equal(showManualSyncResult(manual), true);
+  assert.equal(
+    showManualSyncResult({ ...manual, failure_resolved: false }),
+    true,
+  );
+  const resolved = { ...manual, failure_resolved: true };
+  assert.equal(showManualSyncResult(resolved), false);
+  assert.equal(syncRequestObserved(resolved, { id: manual.request_id }), true);
+  assert.equal(
+    manualSyncControl({ ...task, manual: resolved }, 0).reason,
+    "Повтор через 0:45",
+  );
+});
+
+test("show manual success and keep waiting or active work out of the result line", () => {
+  assert.equal(showManualSyncResult({ state: "succeeded" }), true);
+  assert.equal(showManualSyncResult(undefined), false);
+  for (const state of [null, "pending", "running"]) {
+    assert.equal(showManualSyncResult({ state }), false);
+  }
 });

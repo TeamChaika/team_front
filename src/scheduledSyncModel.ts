@@ -15,6 +15,7 @@ export type ManualSync = {
   started_at: string | null;
   finished_at: string | null;
   error_code: string | null;
+  failure_resolved?: boolean;
 };
 
 export type ScheduledSyncTask = {
@@ -28,6 +29,13 @@ export type ScheduledSyncTask = {
   scheduler_available?: boolean;
   manual?: ManualSync;
 };
+
+export function showManualSyncResult(manual: ManualSync | undefined) {
+  return (
+    manual?.state === "succeeded" ||
+    (manual?.state === "failed" && !manual.failure_resolved)
+  );
+}
 
 export function reconcileSyncRequests(
   requests: Record<string, string>,
