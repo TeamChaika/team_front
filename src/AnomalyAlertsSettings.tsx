@@ -6,6 +6,7 @@ import {
   Group,
   Loader,
   NumberInput,
+  SimpleGrid,
   Stack,
   Switch,
   Text,
@@ -193,7 +194,7 @@ export function AnomalyAlertsSettings() {
                   }
                 />
               </Group>
-              <Group grow align="flex-end" wrap="wrap">
+              <SimpleGrid cols={{ base: 1, sm: 2, md: 4 }} spacing="sm">
                 <TextInput
                   label="Telegram Chat ID"
                   placeholder="-1001234567890"
@@ -228,7 +229,7 @@ export function AnomalyAlertsSettings() {
                     patch(dept.id, { return_sum_max: String(v ?? 5000) })
                   }
                 />
-              </Group>
+              </SimpleGrid>
               <Group justify="space-between" wrap="wrap">
                 <Group gap="lg">
                   <Switch

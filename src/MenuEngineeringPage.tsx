@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Alert, Badge, Button, Group, SegmentedControl, TextInput } from "@mantine/core";
+import { Alert, Badge, Button, SegmentedControl, TextInput } from "@mantine/core";
 import { IconDownload, IconSearch } from "@tabler/icons-react";
 import { useWorkspace } from "./App";
 import { money, number } from "./api";
@@ -138,10 +138,11 @@ export default function MenuEngineeringPage() {
             </div>
 
             <section className="panel">
-              <div className="panel-heading" style={{ flexWrap: "wrap", gap: 12 }}>
-                <Group gap="sm" wrap="wrap">
+              <div className="panel-heading menu-panel-heading">
+                <div className="menu-filters">
                   <TextInput
                     size="xs"
+                    className="menu-filters-search"
                     placeholder="Поиск блюда…"
                     leftSection={<IconSearch size={14} />}
                     value={search}
@@ -169,8 +170,8 @@ export default function MenuEngineeringPage() {
                       { value: "Z", label: "Z" },
                     ]}
                   />
-                </Group>
-                <span className="muted">
+                </div>
+                <span className="muted menu-filters-meta">
                   Показано {filtered.length} из {data.summary.dish_count} ·
                   Средняя прибыль на порцию:{" "}
                   {data.summary.avg_unit_profit !== null

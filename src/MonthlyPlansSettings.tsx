@@ -5,6 +5,7 @@ import {
   Group,
   Loader,
   NumberInput,
+  SimpleGrid,
   Stack,
   Text,
   TextInput,
@@ -127,7 +128,7 @@ export function MonthlyPlansSettings() {
                     Факт за {month}: {money(dept.actual_revenue)} ₽
                   </Text>
                 </Group>
-                <Group grow align="flex-end" wrap="wrap">
+                <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
                   <NumberInput
                     label="План выручки, ₽"
                     min={0}
@@ -172,6 +173,8 @@ export function MonthlyPlansSettings() {
                       }))
                     }
                   />
+                </SimpleGrid>
+                <Group justify="flex-end">
                   <Button
                     size="xs"
                     loading={busyId === dept.department_id}

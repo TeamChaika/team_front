@@ -67,6 +67,7 @@ import {
   IconMoon,
   IconLayoutSidebarLeftCollapse,
   IconLayoutSidebarLeftExpand,
+  IconX,
 } from "@tabler/icons-react";
 import {
   announcePasswordRequired,
@@ -945,6 +946,14 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                     <IconLayoutSidebarLeftCollapse size={17} />
                   )}
                 </button>
+                <button
+                  type="button"
+                  className="sidebar-close-btn"
+                  onClick={() => setMobile(false)}
+                  aria-label="Закрыть меню"
+                >
+                  <IconX size={18} />
+                </button>
               </div>
               <div className="workspace-label">
                 <IconBuildingStore size={16} />{" "}
@@ -1036,7 +1045,9 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                   <IconMenu2 />
                 </button>
                 <div className="breadcrumb">
-                  Рабочее пространство <IconChevronRight size={14} />
+                  <span className="breadcrumb-prefix">
+                    Рабочее пространство <IconChevronRight size={14} />
+                  </span>
                   <strong>{title}</strong>
                 </div>
                 <div className="topbar-actions">
@@ -1187,58 +1198,60 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                           <div className="period-presets" role="group" aria-label="Быстрые периоды">
                             <button
                               type="button"
-                              className="reset-date"
+                              className="period-preset-btn"
                               onClick={() => applyPreset("yesterday")}
                             >
                               Вчера
                             </button>
                             <button
                               type="button"
-                              className="reset-date"
+                              className="period-preset-btn"
                               onClick={() => applyPreset("last7")}
                             >
                               7 дней
                             </button>
                             <button
                               type="button"
-                              className="reset-date"
+                              className="period-preset-btn"
                               onClick={() => applyPreset("thisMonth")}
                             >
                               Месяц
                             </button>
                             <button
                               type="button"
-                              className="reset-date"
+                              className="period-preset-btn"
                               onClick={() => applyPreset("prevMonth")}
                             >
                               Прошлый
                             </button>
+                            {meta.sales_dates.length > 0 && (
+                              <button
+                                type="button"
+                                className="period-preset-btn"
+                                onClick={() => {
+                                  const d = meta.sales_dates[0];
+                                  if (d) applyPeriod(d, d);
+                                }}
+                              >
+                                Последний OLAP
+                              </button>
+                            )}
+                            {meta.live_sales_enabled &&
+                              (location.pathname === "/" ||
+                                salesWorkspace) && (
+                                <button
+                                  type="button"
+                                  className="period-preset-btn"
+                                  onClick={() => {
+                                    if (meta.today)
+                                      applyPeriod(meta.today, meta.today);
+                                  }}
+                                >
+                                  Сегодня · iiko
+                                </button>
+                              )}
                           </div>
                         )}
-                        {meta.sales_dates.length > 0 && (
-                          <button
-                            className="reset-date"
-                            onClick={() => {
-                              const d = meta.sales_dates[0];
-                              if (d) applyPeriod(d, d);
-                            }}
-                          >
-                            Последний день OLAP
-                          </button>
-                        )}
-                        {meta.live_sales_enabled &&
-                          (location.pathname === "/" ||
-                            salesWorkspace) && (
-                            <button
-                              className="reset-date"
-                              onClick={() => {
-                                if (meta.today)
-                                  applyPeriod(meta.today, meta.today);
-                              }}
-                            >
-                              Сегодня · iiko
-                            </button>
-                          )}
                       </>
                     )}
                     {overviewWorkspace && (
