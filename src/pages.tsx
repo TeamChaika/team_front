@@ -38,7 +38,7 @@ import {
   money,
   number,
   dateText,
-  csv,
+  xlsx,
 } from "./api";
 import { useData } from "./useData";
 import { useWorkspace } from "./App";
@@ -334,7 +334,7 @@ export function ExportButton({
   name,
   columns,
   rows,
-  label = "CSV",
+  label = "Excel",
 }: {
   name: string;
   columns: Column[];
@@ -347,7 +347,7 @@ export function ExportButton({
       size="xs"
       disabled={!rows.length}
       leftSection={<IconDownload size={14} />}
-      onClick={() => csv(name, columns, rows)}
+      onClick={() => xlsx(name, columns, rows)}
     >
       {label}
     </Button>

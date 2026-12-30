@@ -67,6 +67,7 @@ import {
   IconMoon,
   IconLayoutSidebarLeftCollapse,
   IconLayoutSidebarLeftExpand,
+  IconX,
 } from "@tabler/icons-react";
 import {
   announcePasswordRequired,
@@ -115,6 +116,7 @@ const loadOverview = () => import("./Overview");
 const Overview = lazy(() =>
   loadOverview().then((module) => ({ default: module.Overview })),
 );
+const MenuEngineeringPage = lazy(() => import("./MenuEngineeringPage"));
 import { KITCHEN_HEATMAP_PATH } from "./kitchenHeatmap";
 import { canViewShiftNow } from "./shiftNowModel";
 const KitchenHeatmapPage = lazy(() => import("./KitchenHeatmapPage"));
@@ -165,6 +167,7 @@ const routePrefetchers: Record<string, () => Promise<unknown>> = {
   "/": loadOverview,
   "/indicators": () => import("./Indicators"),
   "/sales": loadPages,
+  "/menu-engineering": () => import("./MenuEngineeringPage"),
   "/shift-now": () => import("./ShiftNowPage"),
   "/profit-loss": () => import("./ProfitLoss"),
   "/deposits": () => import("./DepositsPage"),
@@ -192,6 +195,7 @@ export const sections = [
   { path: "/", title: "Обзор", icon: IconLayoutDashboard },
   { path: "/indicators", title: "Показатели", icon: IconActivity },
   { path: "/sales", title: "Продажи", icon: IconChartBar },
+  { path: "/menu-engineering", title: "Анализ меню ABC/XYZ", icon: IconChefHat },
   { path: "/shift-now", title: "Смена сейчас", icon: IconClockHour4 },
   { path: "/profit-loss", title: "Прибыли и убытки", icon: IconReportMoney },
   { path: "/deposits", title: "Депозиты", icon: IconReceipt },
@@ -719,11 +723,13 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
     tenant?.setupOnly
       ? s.path === "/management" &&
         (tenant.ownerSetupAvailable || meta.can_manage || canManageIntegrations)
-      : s.path === "/shift-now"
-        ? shiftNowAllowed
-        : s.path === "/management"
-        ? managementAvailable
-        : allowed.includes(s.path.slice(1) || "overview"),
+      : s.path === "/menu-engineering"
+        ? !tenant && allowed.includes("sales")
+        : s.path === "/shift-now"
+          ? shiftNowAllowed
+          : s.path === "/management"
+            ? managementAvailable
+            : allowed.includes(s.path.slice(1) || "overview"),
   );
   const currentSection =
     location.pathname === "/" ? "overview" : location.pathname.split("/")[1];
@@ -736,16 +742,20 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
     : currentSection === "profile"
       ? (!tenant || tenant.fullDashboard === true) &&
         tenantSectionReady(featureReadiness, "profile")
-      : currentSection === "shift-now"
-        ? shiftNowAllowed
-        : currentSection === "management"
-        ? managementAvailable
-        : allowed.includes(currentSection);
+      : currentSection === "menu-engineering"
+        ? !tenant && allowed.includes("sales")
+        : currentSection === "shift-now"
+          ? shiftNowAllowed
+          : currentSection === "management"
+            ? managementAvailable
+            : allowed.includes(currentSection);
   if (!currentAllowed && availableSections.length)
     return <Navigate to={availableSections[0].path} replace />;
   const canAssistant =
     (!tenant || tenant.fullDashboard === true) &&
-    allowed.includes("purchase-prices") &&
+    ["purchase-prices", "overview", "sales", "writeoffs", "balances"].some((sec) =>
+      allowed.includes(sec),
+    ) &&
     !tenant?.preserveHistoryReads &&
     tenantFeatureAllowed(featureReadiness, "assistant.chat", "read") &&
     tenantFeatureAllowed(featureReadiness, "assistant.chat", "write") &&
@@ -762,6 +772,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
     new URLSearchParams(location.search).get("view") !== "analytics";
   const datesEnabled = salesWorkspace || [
     "/",
+    "/menu-engineering",
     "/cash-shifts",
     "/invoices",
     "/outgoing",
@@ -935,6 +946,14 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                     <IconLayoutSidebarLeftCollapse size={17} />
                   )}
                 </button>
+                <button
+                  type="button"
+                  className="sidebar-close-btn"
+                  onClick={() => setMobile(false)}
+                  aria-label="Закрыть меню"
+                >
+                  <IconX size={18} />
+                </button>
               </div>
               <div className="workspace-label">
                 <IconBuildingStore size={16} />{" "}
@@ -1026,7 +1045,9 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                   <IconMenu2 />
                 </button>
                 <div className="breadcrumb">
-                  Рабочее пространство <IconChevronRight size={14} />
+                  <span className="breadcrumb-prefix">
+                    Рабочее пространство <IconChevronRight size={14} />
+                  </span>
                   <strong>{title}</strong>
                 </div>
                 <div className="topbar-actions">
@@ -1177,58 +1198,60 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                           <div className="period-presets" role="group" aria-label="Быстрые периоды">
                             <button
                               type="button"
-                              className="reset-date"
+                              className="period-preset-btn"
                               onClick={() => applyPreset("yesterday")}
                             >
                               Вчера
                             </button>
                             <button
                               type="button"
-                              className="reset-date"
+                              className="period-preset-btn"
                               onClick={() => applyPreset("last7")}
                             >
                               7 дней
                             </button>
                             <button
                               type="button"
-                              className="reset-date"
+                              className="period-preset-btn"
                               onClick={() => applyPreset("thisMonth")}
                             >
                               Месяц
                             </button>
                             <button
                               type="button"
-                              className="reset-date"
+                              className="period-preset-btn"
                               onClick={() => applyPreset("prevMonth")}
                             >
                               Прошлый
                             </button>
+                            {meta.sales_dates.length > 0 && (
+                              <button
+                                type="button"
+                                className="period-preset-btn"
+                                onClick={() => {
+                                  const d = meta.sales_dates[0];
+                                  if (d) applyPeriod(d, d);
+                                }}
+                              >
+                                Последний OLAP
+                              </button>
+                            )}
+                            {meta.live_sales_enabled &&
+                              (location.pathname === "/" ||
+                                salesWorkspace) && (
+                                <button
+                                  type="button"
+                                  className="period-preset-btn"
+                                  onClick={() => {
+                                    if (meta.today)
+                                      applyPeriod(meta.today, meta.today);
+                                  }}
+                                >
+                                  Сегодня · iiko
+                                </button>
+                              )}
                           </div>
                         )}
-                        {meta.sales_dates.length > 0 && (
-                          <button
-                            className="reset-date"
-                            onClick={() => {
-                              const d = meta.sales_dates[0];
-                              if (d) applyPeriod(d, d);
-                            }}
-                          >
-                            Последний день OLAP
-                          </button>
-                        )}
-                        {meta.live_sales_enabled &&
-                          (location.pathname === "/" ||
-                            salesWorkspace) && (
-                            <button
-                              className="reset-date"
-                              onClick={() => {
-                                if (meta.today)
-                                  applyPeriod(meta.today, meta.today);
-                              }}
-                            >
-                              Сегодня · iiko
-                            </button>
-                          )}
                       </>
                     )}
                     {overviewWorkspace && (
@@ -1373,6 +1396,10 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                             )
                           }
                         />
+                        <Route
+                          path="/menu-engineering"
+                          element={<MenuEngineeringPage />}
+                        />
                         <Route path="/shift-now" element={<ShiftNowPage />} />
                         <Route
                           path={KITCHEN_HEATMAP_PATH}
@@ -1449,6 +1476,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                               ![
                                 "/",
                                 "/sales",
+                                "/menu-engineering",
                                 "/shift-now",
                                 "/deposits",
                                 "/profit-loss",

@@ -10,7 +10,14 @@ export const NAV_GROUPS: readonly NavGroupSpec[] = [
   {
     id: "analytics",
     label: "Аналитика",
-    paths: ["/", "/indicators", "/sales", "/shift-now", "/purchase-prices"],
+    paths: [
+      "/",
+      "/indicators",
+      "/sales",
+      "/menu-engineering",
+      "/shift-now",
+      "/purchase-prices",
+    ],
   },
   {
     id: "operations",
