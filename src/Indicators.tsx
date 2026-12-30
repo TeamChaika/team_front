@@ -28,6 +28,7 @@ import {
 } from "@tabler/icons-react";
 import { api, ApiError, dateText } from "./api";
 import { useWorkspace } from "./App";
+import { metricLengthBucket } from "./themePreference";
 import "./indicators.css";
 import { periods, presets, type Preset } from "./indicatorPeriods";
 import { indicatorErrorMessage } from "./indicatorErrors";
@@ -582,20 +583,28 @@ export function Indicators() {
                     {metric.unit ? `, ${metric.unit}` : ""}
                   </span>
                   {report ? (
-                    <>
-                      <strong className="indicator-current">
-                        {display(report.current.value, {
-                          ...metric,
-                          unit: undefined,
-                        })}
-                      </strong>
-                      <span className="indicator-previous">
-                        {display(report.previous.value, {
-                          ...metric,
-                          unit: undefined,
-                        })}
-                      </span>
-                    </>
+                    (() => {
+                      const currentText = display(report.current.value, {
+                        ...metric,
+                        unit: undefined,
+                      });
+                      return (
+                        <>
+                          <strong
+                            className="indicator-current"
+                            data-len={metricLengthBucket(currentText)}
+                          >
+                            {currentText}
+                          </strong>
+                          <span className="indicator-previous">
+                            {display(report.previous.value, {
+                              ...metric,
+                              unit: undefined,
+                            })}
+                          </span>
+                        </>
+                      );
+                    })()
                   ) : card?.error ? (
                     <span className="indicator-error">
                       <IconRefresh size={14} />

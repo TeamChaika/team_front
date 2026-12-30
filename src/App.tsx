@@ -68,6 +68,9 @@ import {
   IconLayoutSidebarLeftCollapse,
   IconLayoutSidebarLeftExpand,
   IconX,
+  IconSparkles,
+  IconCalendar,
+  IconChevronDown,
 } from "@tabler/icons-react";
 import {
   announcePasswordRequired,
@@ -81,8 +84,11 @@ import { clearDataCache } from "./dataCache";
 import { CommandPalette } from "./CommandPalette";
 import {
   groupSections,
+  readCollapsedNavGroups,
   readSidebarCollapsed,
+  writeCollapsedNavGroups,
   writeSidebarCollapsed,
+  type NavGroupId,
 } from "./navigationModel";
 import {
   buildPeriodPreset,
@@ -91,7 +97,12 @@ import {
   shiftPeriod,
   type PeriodPreset,
 } from "./periodFilter";
-import { writeColorScheme } from "./themePreference";
+import {
+  readGlassStyle,
+  writeColorScheme,
+  writeGlassStyle,
+} from "./themePreference";
+import "./liquidGlass.css";
 const loadPages = () => import("./pages");
 const SalesPage = lazy(() =>
   loadPages().then((module) => ({ default: module.SalesPage })),
@@ -393,7 +404,11 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
   const [start, setStart] = useState(initialPeriod?.start ?? ""),
     [end, setEnd] = useState(initialPeriod?.end ?? ""),
     [mobile, setMobile] = useState(false),
+    [mobileFiltersOpen, setMobileFiltersOpen] = useState(false),
     [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed),
+    [sidebarQuery, setSidebarQuery] = useState(""),
+    [collapsedGroups, setCollapsedGroups] = useState(readCollapsedNavGroups),
+    [glassStyle, setGlassStyle] = useState(readGlassStyle),
     [paletteOpen, setPaletteOpen] = useState(false);
   const [includeArchived, setIncludeArchived] = useState(false);
   const overviewWorkspace = location.pathname === "/";
@@ -574,6 +589,8 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
   }, [meta?.user.id, passwordRequired]);
   useEffect(() => {
     setMobile(false);
+    setMobileFiltersOpen(false);
+    setSidebarQuery("");
     window.scrollTo(0, 0);
   }, [location.pathname]);
   useEffect(() => {
@@ -597,6 +614,20 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
     const next = colorScheme === "light" ? "dark" : "light";
     setColorScheme(next);
     writeColorScheme(next);
+  }
+  function toggleGlassStyle() {
+    setGlassStyle((prev) => {
+      const next = prev === "glass" ? "standard" : "glass";
+      writeGlassStyle(next);
+      return next;
+    });
+  }
+  function toggleNavGroup(id: NavGroupId) {
+    setCollapsedGroups((prev) => {
+      const next = { ...prev, [id]: !prev[id] };
+      writeCollapsedNavGroups(next);
+      return next;
+    });
   }
   async function logout() {
     clearDataCache();
@@ -907,6 +938,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
           <div
             className={
               "app-shell" +
+              (glassStyle === "glass" ? " ui-glass" : "") +
               (tenant ? " tenant-dashboard" : "") +
               (sidebarCollapsed ? " sidebar-collapsed" : "") +
               (location.pathname === "/" ? " is-overview" : "") +
@@ -959,31 +991,76 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                 <IconBuildingStore size={16} />{" "}
                 <span>{tenant ? "Рестораны" : "Рестораны Chaika"}</span>
               </div>
+              <div className="sidebar-search">
+                <input
+                  type="search"
+                  aria-label="Поиск по разделам меню"
+                  placeholder="Поиск раздела…"
+                  value={sidebarQuery}
+                  onChange={(e) => setSidebarQuery(e.currentTarget.value)}
+                />
+              </div>
               <nav>
-                {navGroups.map((group) => (
-                  <div key={group.id} className="nav-group">
-                    <span className="nav-group-label">{group.label}</span>
-                    {group.items.map((s) => (
-                      <NavLink
-                        key={s.path}
-                        to={s.path}
-                        end={s.path === "/"}
-                        title={sidebarCollapsed ? s.title : undefined}
-                        onMouseEnter={() => prefetchRoute(s.path)}
-                        onFocus={() => prefetchRoute(s.path)}
-                        className={({ isActive }) =>
-                          isActive ? "active" : ""
-                        }
+                {navGroups.map((group) => {
+                  const normalizedQuery = sidebarQuery.trim().toLocaleLowerCase("ru");
+                  const items = normalizedQuery
+                    ? group.items.filter((item) =>
+                        item.title.toLocaleLowerCase("ru").includes(normalizedQuery),
+                      )
+                    : group.items;
+                  if (!items.length) return null;
+                  const containsActive = items.some((item) =>
+                    item.path === "/"
+                      ? location.pathname === "/"
+                      : location.pathname.startsWith(item.path),
+                  );
+                  const isCollapsed =
+                    !normalizedQuery &&
+                    !sidebarCollapsed &&
+                    !containsActive &&
+                    Boolean(collapsedGroups[group.id]);
+                  return (
+                    <div key={group.id} className="nav-group">
+                      <button
+                        type="button"
+                        className="nav-group-toggle"
+                        aria-expanded={!isCollapsed}
+                        onClick={() => toggleNavGroup(group.id)}
                       >
-                        <s.icon size={18} stroke={1.6} />
-                        <span>{s.title}</span>
-                        {s.path === "/" && (
-                          <IconChevronRight size={13} className="nav-arrow" />
-                        )}
-                      </NavLink>
-                    ))}
-                  </div>
-                ))}
+                        <span>
+                          {group.label} ({items.length})
+                        </span>
+                        <IconChevronDown
+                          size={12}
+                          style={{
+                            transform: isCollapsed ? "rotate(-90deg)" : undefined,
+                            transition: "transform 140ms ease",
+                          }}
+                        />
+                      </button>
+                      {!isCollapsed &&
+                        items.map((s) => (
+                          <NavLink
+                            key={s.path}
+                            to={s.path}
+                            end={s.path === "/"}
+                            title={sidebarCollapsed ? s.title : undefined}
+                            onMouseEnter={() => prefetchRoute(s.path)}
+                            onFocus={() => prefetchRoute(s.path)}
+                            className={({ isActive }) =>
+                              isActive ? "active" : ""
+                            }
+                          >
+                            <s.icon size={18} stroke={1.6} />
+                            <span>{s.title}</span>
+                            {s.path === "/" && (
+                              <IconChevronRight size={13} className="nav-arrow" />
+                            )}
+                          </NavLink>
+                        ))}
+                    </div>
+                  );
+                })}
               </nav>
               <div className="sidebar-footer">
                 {(!tenant || tenant.fullDashboard === true) && (
@@ -1064,6 +1141,28 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                   </button>
                   <button
                     type="button"
+                    className={
+                      "topbar-glass-btn" +
+                      (glassStyle === "glass" ? " is-active" : "")
+                    }
+                    onClick={toggleGlassStyle}
+                    title={
+                      glassStyle === "glass"
+                        ? "Переключить на стандартный стиль"
+                        : "Включить эффект жидкого стекла"
+                    }
+                    aria-label={
+                      glassStyle === "glass"
+                        ? "Переключить на стандартный стиль"
+                        : "Включить эффект жидкого стекла"
+                    }
+                    aria-pressed={glassStyle === "glass"}
+                  >
+                    <IconSparkles size={15} />
+                    <span>Стекло</span>
+                  </button>
+                  <button
+                    type="button"
                     className="topbar-theme-btn"
                     onClick={toggleColorScheme}
                     title={
@@ -1089,6 +1188,11 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                     }
                   />
                   {canAssistant && !overviewWorkspace && <AssistantToggle />}
+                  {canAssistant && overviewWorkspace && (
+                    <span className="mobile-topbar-assistant">
+                      <AssistantToggle />
+                    </span>
+                  )}
                 </div>
               </header>
               {currentAllowed &&
@@ -1106,16 +1210,80 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                 !["deposits", "management", "profile", "profit-loss"].includes(
                   currentSection,
                 ) && (
-                  <div className="filterbar">
-                    {location.pathname === "/" && (
+                  <>
+                    <div className="mobile-filter-capsule">
                       <button
-                        className="mobile-menu overview-menu"
-                        onClick={() => setMobile(true)}
-                        aria-label="Открыть меню"
+                        type="button"
+                        className="mobile-filter-pill mobile-filter-pill-venue"
+                        aria-expanded={mobileFiltersOpen}
+                        onClick={() => setMobileFiltersOpen(true)}
                       >
-                        <IconMenu2 />
+                        <IconBuildingStore size={14} />
+                        <span>
+                          {location.pathname === "/purchase-prices"
+                            ? "Вся сеть · закупки"
+                            : !scope.selected.length
+                              ? `Все рестораны (${scope.venues.length})`
+                              : scope.selected.length === 1
+                                ? (scope.venues.find(
+                                    (v) => v.id === scope.selected[0],
+                                  )?.name ?? "1 ресторан")
+                                : `Рестораны: ${scope.selected.length}`}
+                        </span>
+                        <IconChevronDown size={13} />
                       </button>
+                      {location.pathname !== "/purchase-prices" && (
+                        <button
+                          type="button"
+                          className="mobile-filter-pill"
+                          aria-expanded={mobileFiltersOpen}
+                          onClick={() => setMobileFiltersOpen(true)}
+                        >
+                          <IconCalendar size={14} />
+                          <span>
+                            {start && end
+                              ? start === end
+                                ? start.slice(5).split("-").reverse().join(".")
+                                : `${start.slice(5).split("-").reverse().join(".")}–${end.slice(5).split("-").reverse().join(".")}`
+                              : "Период"}
+                          </span>
+                          <IconChevronDown size={13} />
+                        </button>
+                      )}
+                    </div>
+                    {mobileFiltersOpen && (
+                      <button
+                        type="button"
+                        className="mobile-filter-backdrop"
+                        aria-label="Закрыть фильтры"
+                        onClick={() => setMobileFiltersOpen(false)}
+                      />
                     )}
+                    <div
+                      className={
+                        "filterbar" +
+                        (mobileFiltersOpen ? " is-mobile-open" : "")
+                      }
+                    >
+                      <div className="mobile-filter-sheet-head">
+                        <strong>Фильтры и период</strong>
+                        <button
+                          type="button"
+                          className="mobile-filter-sheet-done"
+                          onClick={() => setMobileFiltersOpen(false)}
+                        >
+                          Готово
+                        </button>
+                      </div>
+                      {location.pathname === "/" && (
+                        <button
+                          className="mobile-menu overview-menu"
+                          onClick={() => setMobile(true)}
+                          aria-label="Открыть меню"
+                        >
+                          <IconMenu2 />
+                        </button>
+                      )}
                     {location.pathname === "/purchase-prices" ? (
                       <span className="muted">
                         Закупочные цены по сети · все доступные заведения
@@ -1260,7 +1428,8 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                         {canAssistant && <AssistantToggle />}
                       </div>
                     )}
-                  </div>
+                    </div>
+                  </>
                 )}
               <ContentLayout>
                 <main className="content">

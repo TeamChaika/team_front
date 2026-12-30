@@ -179,7 +179,7 @@ export default function MenuEngineeringPage() {
                     : "—"}
                 </span>
               </div>
-              <div className="table-scroll">
+              <div className="table-scroll menu-desktop-table">
                 <table className="data-table">
                   <thead>
                     <tr>
@@ -276,6 +276,57 @@ export default function MenuEngineeringPage() {
                     ))}
                   </tbody>
                 </table>
+                {!filtered.length && (
+                  <div className="empty">По выбранным фильтрам блюд не найдено.</div>
+                )}
+              </div>
+              <div className="menu-mobile-list">
+                {filtered.map((row, idx) => (
+                  <article
+                    key={row.dish_id ?? `m-${row.dish_name}-${idx}`}
+                    className="menu-mobile-card"
+                  >
+                    <div className="menu-mobile-head">
+                      <strong className="strong">{row.dish_name}</strong>
+                      <div className="menu-mobile-badges">
+                        {row.quadrant === "unknown" ? (
+                          <Badge color="gray" variant="light" size="xs">
+                            Нет с/с
+                          </Badge>
+                        ) : (
+                          <Badge
+                            color={QUADRANT_META[row.quadrant].badgeColor}
+                            variant="light"
+                            size="xs"
+                          >
+                            {QUADRANT_META[row.quadrant].label}
+                          </Badge>
+                        )}
+                        <Badge variant="outline" color="gray" size="xs">
+                          {row.abc_revenue}/{row.xyz}
+                        </Badge>
+                      </div>
+                    </div>
+                    <div className="menu-mobile-metrics">
+                      <div>
+                        <small>Порций</small>
+                        <strong>{number(row.quantity)}</strong>
+                      </div>
+                      <div>
+                        <small>Выручка</small>
+                        <strong>{money(row.revenue)} ₽</strong>
+                      </div>
+                      <div>
+                        <small>Маржа</small>
+                        <strong>
+                          {row.margin_pct !== null
+                            ? `${Number(row.margin_pct).toFixed(1)}%`
+                            : "—"}
+                        </strong>
+                      </div>
+                    </div>
+                  </article>
+                ))}
                 {!filtered.length && (
                   <div className="empty">По выбранным фильтрам блюд не найдено.</div>
                 )}
