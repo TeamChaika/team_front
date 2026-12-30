@@ -68,6 +68,7 @@ export function groupSections<T extends { path: string }>(
 }
 
 const SIDEBAR_STORAGE_KEY = "chaika:sidebar-collapsed:v1";
+const GROUPS_STORAGE_KEY = "chaika:nav-groups-collapsed:v1";
 
 export function readSidebarCollapsed(): boolean {
   try {
@@ -80,6 +81,47 @@ export function readSidebarCollapsed(): boolean {
 export function writeSidebarCollapsed(collapsed: boolean): void {
   try {
     window.localStorage.setItem(SIDEBAR_STORAGE_KEY, collapsed ? "1" : "0");
+  } catch {
+    /* Optional UI preference. */
+  }
+}
+
+export function readCollapsedNavGroups(
+  storage: Pick<Storage, "getItem"> | null = typeof window !== "undefined"
+    ? window.localStorage
+    : null,
+): Partial<Record<NavGroupId, boolean>> {
+  try {
+    const raw = storage?.getItem(GROUPS_STORAGE_KEY);
+    if (!raw) return { system: true };
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return { system: true };
+    const validIds = new Set<NavGroupId>([
+      "analytics",
+      "operations",
+      "finance",
+      "system",
+    ]);
+    const out: Partial<Record<NavGroupId, boolean>> = {};
+    for (const id of validIds) {
+      if (typeof (parsed as Record<string, unknown>)[id] === "boolean") {
+        out[id] = Boolean((parsed as Record<string, unknown>)[id]);
+      }
+    }
+    return out;
+  } catch {
+    return { system: true };
+  }
+}
+
+export function writeCollapsedNavGroups(
+  collapsed: Partial<Record<NavGroupId, boolean>>,
+  storage: Pick<Storage, "setItem"> | null = typeof window !== "undefined"
+    ? window.localStorage
+    : null,
+): void {
+  try {
+    storage?.setItem(GROUPS_STORAGE_KEY, JSON.stringify(collapsed));
   } catch {
     /* Optional UI preference. */
   }

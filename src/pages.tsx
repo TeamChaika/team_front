@@ -42,6 +42,7 @@ import {
 } from "./api";
 import { useData } from "./useData";
 import { useWorkspace } from "./App";
+import { metricLengthBucket } from "./themePreference";
 import { KITCHEN_HEATMAP_PATH } from "./kitchenHeatmap";
 import { DiscountDrilldown } from "./DiscountDrilldown";
 import { SalesDataNotice } from "./LiveDataNotice";
@@ -445,7 +446,13 @@ function Kpis({ data }: { data: Sales }) {
               <k.icon size={19} />
             </span>
           </div>
-          <strong>{k.value == null ? "—" : money(k.value) + " ₽"}</strong>
+          <strong
+            data-len={metricLengthBucket(
+              k.value == null ? "—" : money(k.value) + " ₽",
+            )}
+          >
+            {k.value == null ? "—" : money(k.value) + " ₽"}
+          </strong>
           <small>
             {data.complete ? k.note : "Итог за период недоступен"} · ↗
           </small>
