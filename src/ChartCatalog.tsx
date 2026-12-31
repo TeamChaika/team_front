@@ -450,7 +450,7 @@ function ChartResults({
                     </span>
                     <ExportButton
                       name="Техкарты"
-                      label="CSV страницы"
+                      label="Excel страницы"
                       columns={[
                         ...page.columns,
                         { key: "folder_path", label: "Папка" },

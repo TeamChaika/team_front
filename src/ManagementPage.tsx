@@ -33,6 +33,7 @@ import { AnomalyAlertsSettings } from "./AnomalyAlertsSettings";
 import { MonthlyPlansSettings } from "./MonthlyPlansSettings";
 import { DocumentAccess } from "./DocumentAccess";
 import { CompanyIntegrations } from "./CompanyIntegrations";
+import { TimewebSettings } from "./TimewebSettings";
 import { CommercialInvoiceAccess } from "./CommercialInvoiceAccess";
 import ExpenseCatalog from "./ExpenseCatalog";
 
@@ -818,9 +819,12 @@ export function ManagementPage({
   documentsEnabled,
   purchaseDigestEnabled = false,
   lowMarkupReportsEnabled = false,
+  anomalyAlertsEnabled = false,
+  plansEnabled = false,
   expenseCatalogEnabled = false,
   setupOnly = false,
   integrationsEnabled = false,
+  timewebEnabled = false,
   integrationsOnly = false,
 }: {
   onChange: () => void;
@@ -828,21 +832,25 @@ export function ManagementPage({
   documentsEnabled?: boolean;
   purchaseDigestEnabled?: boolean;
   lowMarkupReportsEnabled?: boolean;
+  anomalyAlertsEnabled?: boolean;
+  plansEnabled?: boolean;
   expenseCatalogEnabled?: boolean;
   setupOnly?: boolean;
   integrationsEnabled?: boolean;
+  timewebEnabled?: boolean;
   integrationsOnly?: boolean;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState<string | null>(null);
   const requestedTab = searchParams.get("tab");
+  const showTimeweb = primary && timewebEnabled && !setupOnly && !integrationsEnabled;
   const linkedTab =
     !setupOnly &&
-    ((purchaseDigestEnabled && requestedTab === "purchase-digest") ||
-      (lowMarkupReportsEnabled &&
-        (requestedTab === "low-markup-reports" ||
-          requestedTab === "anomaly-alerts")) ||
-      requestedTab === "plans" ||
+    ((showTimeweb && requestedTab === "integrations") ||
+      (purchaseDigestEnabled && requestedTab === "purchase-digest") ||
+      (lowMarkupReportsEnabled && requestedTab === "low-markup-reports") ||
+      (anomalyAlertsEnabled && requestedTab === "anomaly-alerts") ||
+      (plansEnabled && requestedTab === "plans") ||
       (expenseCatalogEnabled && requestedTab === "expense-catalogs"))
       ? requestedTab
       : null;
@@ -937,6 +945,8 @@ export function ManagementPage({
       ) : !directory || !configuration ? (
         integrationsEnabled && error ? (
           <CompanyIntegrations onChange={onChange} />
+        ) : showTimeweb && error ? (
+          <TimewebSettings />
         ) : (
           <Loader />
         )
@@ -951,6 +961,7 @@ export function ManagementPage({
           onChange={(tab) => {
             if (!tab) return;
             const link =
+              (showTimeweb && tab === "integrations") ||
               tab === "purchase-digest" ||
               tab === "low-markup-reports" ||
               tab === "anomaly-alerts" ||
@@ -964,6 +975,7 @@ export function ManagementPage({
                 const next = new URLSearchParams(current);
                 if (link) next.set("tab", link);
                 else next.delete("tab");
+                if (link !== "plans") next.delete("month");
                 return next;
               }, { replace: true });
             }
@@ -972,7 +984,7 @@ export function ManagementPage({
           keepMountedMode="display-none"
         >
           <Tabs.List className="management-tabs-list">
-            {integrationsEnabled && (
+            {(integrationsEnabled || showTimeweb) && (
               <Tabs.Tab value="integrations">Интеграции</Tabs.Tab>
             )}
             {!setupOnly && (
@@ -1002,20 +1014,20 @@ export function ManagementPage({
             {lowMarkupReportsEnabled && !setupOnly && (
               <Tabs.Tab value="low-markup-reports">Отчёты по наценкам</Tabs.Tab>
             )}
-            {lowMarkupReportsEnabled && !setupOnly && (
+            {anomalyAlertsEnabled && !setupOnly && (
               <Tabs.Tab value="anomaly-alerts">Алерты Telegram</Tabs.Tab>
             )}
-            {!setupOnly && <Tabs.Tab value="plans">Планы (План/Факт)</Tabs.Tab>}
+            {plansEnabled && !setupOnly && <Tabs.Tab value="plans">Планы (План/Факт)</Tabs.Tab>}
             {expenseCatalogEnabled && !setupOnly && (
               <Tabs.Tab value="expense-catalogs">Справочники расходов</Tabs.Tab>
             )}
           </Tabs.List>
-          {lowMarkupReportsEnabled && !setupOnly && (
+          {anomalyAlertsEnabled && !setupOnly && (
             <Tabs.Panel value="anomaly-alerts" pt="lg">
               <AnomalyAlertsSettings />
             </Tabs.Panel>
           )}
-          {!setupOnly && (
+          {plansEnabled && !setupOnly && (
             <Tabs.Panel value="plans" pt="lg">
               <MonthlyPlansSettings />
             </Tabs.Panel>
@@ -1045,9 +1057,9 @@ export function ManagementPage({
               <OperationSettings onChange={onChange} />
             </Tabs.Panel>
           )}
-          {integrationsEnabled && (
+          {(integrationsEnabled || showTimeweb) && (
             <Tabs.Panel value="integrations" pt="lg">
-              <CompanyIntegrations onChange={onChange} />
+              {showTimeweb ? <TimewebSettings /> : <CompanyIntegrations onChange={onChange} />}
             </Tabs.Panel>
           )}
           {documentsEnabled && (

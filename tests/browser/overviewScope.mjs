@@ -41,7 +41,7 @@ function period(start, end, count, revenuePerVenue, missingDates = []) {
   };
 }
 
-function overviewResponse(params, available, gap) {
+export function overviewResponse(params, available, gap) {
   const start = params.get("start"),
     end = params.get("end");
   const ids = params.getAll("department_id");
@@ -57,9 +57,11 @@ function overviewResponse(params, available, gap) {
     gap && start <= gap && gap <= end && gap,
   ].filter(Boolean);
   const current = period(start, end, venues.length, 150, missing);
+  const yoy = params.get("compare") === "yoy";
+  const priorYear = (date) => String(Number(date.slice(0, 4)) - 1) + date.slice(4);
   const previous = period(
-    shifted(start, -current.days),
-    shifted(start, -1),
+    yoy ? priorYear(start) : shifted(start, -current.days),
+    yoy ? priorYear(end) : shifted(start, -1),
     venues.length,
     100,
   );
@@ -93,6 +95,7 @@ function overviewResponse(params, available, gap) {
     };
   });
   return {
+    compare: yoy ? "yoy" : "previous",
     current,
     previous,
     trend,
@@ -172,6 +175,20 @@ export async function verifyOverviewScope(context) {
     });
     await cards.first().waitFor();
     await verifyAssistantLauncher(page);
+    const preset = page.getByRole("button", { name: "Вчера", exact: true });
+    const originalViewport = page.viewportSize();
+    for (const viewport of [originalViewport, { width: 390, height: 844 }]) {
+      await page.setViewportSize(viewport);
+      if (viewport.width <= 720) {
+        assert.match(await page.locator(".mobile-filter-pill-venue").innerText(), /2 из 3/);
+        await page.locator(".mobile-filter-pill").last().click();
+      }
+      assert.ok(await preset.isVisible(), "Overview quick period is visible");
+      const bounds = await preset.boundingBox();
+      assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= viewport.width);
+      if (viewport.width <= 720) await page.locator(".mobile-filter-sheet-done").click();
+    }
+    await page.setViewportSize(originalViewport);
     assert.deepEqual(await cards.allInnerTexts(), [
       "300 ₽",
       "80 ₽",
@@ -249,7 +266,9 @@ export async function verifyOverviewScope(context) {
     );
     // A real missing historical day still needs to explain an unavailable total.
     historyGap = yesterday;
-    await selectYesterday();
+    await preset.click();
+    assert.equal(new URL(page.url()).searchParams.get("start"), yesterday);
+    assert.equal(new URL(page.url()).searchParams.get("end"), yesterday);
     await page
       .locator(".overview-quality summary")
       .filter({ hasText: /0 из 1/ })
@@ -267,6 +286,11 @@ export async function verifyOverviewScope(context) {
     );
     venues = salesDepartments.map((v) => ({ ...v, archived: v.name === "Юг" }));
     await page.reload();
+    // Explicit dates are now part of the link. A clean URL selects today.
+    await cards.first().getByText("300 ₽", { exact: true }).waitFor();
+    assert.equal(await page.getByLabel("Начало периода").inputValue(), yesterday);
+    assert.equal(await page.getByLabel("Конец периода").inputValue(), yesterday);
+    await page.goto("https://client.example.test/");
     await cards.first().getByText("150 ₽", { exact: true }).waitFor();
     assert.match(await picker.innerText(), /1 из 2/);
     await page.getByRole("checkbox", { name: "Показать архивные" }).check();
@@ -308,7 +332,7 @@ export async function verifyOverviewScope(context) {
 
     venues = salesDepartments.map((v) => ({ ...v, archived: true }));
     salesRequests.length = 0;
-    await page.reload();
+    await page.goto("https://client.example.test/sales");
     await page.getByText(/Нет активных заведений/).waitFor();
     assert.equal(salesRequests.length, 0);
     await archive.check();

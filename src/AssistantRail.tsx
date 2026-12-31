@@ -5,6 +5,9 @@ import { useMediaQuery } from "@mantine/hooks";
 import { IconMessageCircle } from "@tabler/icons-react";
 import { api } from "./api";
 import { useAssistant } from "./AssistantContext";
+import { useWorkspace } from "./App";
+import { priceAssistantContext } from "./assistantModel";
+import { purchasePriceFilters } from "./purchasePriceReport";
 import { PurchaseAssistant, type AssistantSource } from "./PurchaseAssistant";
 import type { PriceChange } from "./PurchasePrices";
 import { LazyPriceDetails } from "./LazyPriceDetails";
@@ -13,16 +16,27 @@ import { PurchaseModal } from "./PurchaseModal";
 
 export function AssistantToggle() {
   const assistant = useAssistant();
+  const location = useLocation();
+  const workspace = useWorkspace();
+  function open() {
+    if (location.pathname === "/purchase-prices" && workspace.reports.warehouseAssistant) {
+      const filters = purchasePriceFilters(new URLSearchParams(location.search), true);
+      assistant.open(priceAssistantContext(filters, workspace.query()));
+    } else {
+      assistant.open();
+    }
+  }
   return (
     <Button
       id="site-assistant-trigger"
+      aria-label="ИИ-ассистент"
       variant="light"
       size="xs"
       leftSection={<IconMessageCircle size={17} />}
       className="site-assistant-toggle"
       aria-controls="site-assistant"
       aria-expanded={assistant.opened}
-      onClick={() => assistant.open()}
+      onClick={open}
     >
       ИИ-ассистент
     </Button>

@@ -199,6 +199,7 @@ async function request(
       }),
     );
   if (!r.ok) {
+    if (r.status === 401 || r.status === 403) clearDataCache();
     const body = await r.json().catch(() => ({}));
     if (r.status === 403 && body.detail?.code === "password_change_required")
       passwordRequired(true);
@@ -281,6 +282,7 @@ export type Meta = {
   feature_readiness?: FeatureReadiness;
   data_status?: DataStatus;
   warehouse_scope?: { mode: "all" | "selected"; warehouse_ids: string[] };
+  warehouse_purchases_enabled?: boolean;
   warehouse_capabilities?: {
     supported_sections: string[];
     unsupported_sections: string[];
@@ -290,10 +292,12 @@ export type Meta = {
   shift_now_enabled?: boolean;
   purchase_digest_enabled?: boolean;
   low_markup_reports_enabled?: boolean;
+  anomaly_alerts_enabled?: boolean;
   documents_enabled?: boolean;
   sections?: string[];
   can_manage?: boolean;
   can_manage_integrations?: boolean;
+  can_manage_timeweb?: boolean;
   modules?: ("iiko" | "deposits")[];
   today?: string;
   live_sales_enabled?: boolean;

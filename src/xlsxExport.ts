@@ -1,4 +1,5 @@
 import type { Column, Row } from "./api";
+import { numericColumns } from "./tableColumns.ts";
 
 const encoder = new TextEncoder();
 
@@ -121,7 +122,7 @@ export function buildXlsxBytes(
   sheetName: string,
   cols: readonly Column[],
   rows: readonly Row[],
-  numericKeys: readonly string[] = [],
+  numericKeys: readonly string[] = numericColumns,
 ): Uint8Array {
   const safeSheet =
     sheetName.replace(/[\\/?*[\]:]/g, " ").trim().slice(0, 31) || "Отчёт";
@@ -187,7 +188,8 @@ export function buildXlsxBytes(
     '<cellXfs count="2">' +
     '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
     '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
-    "</cellXfs></styleSheet>";
+    '</cellXfs><cellStyles count="1">' +
+    '<cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
 
   const workbookXml =
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
@@ -233,7 +235,7 @@ export function downloadXlsx(
   filename: string,
   cols: readonly Column[],
   rows: readonly Row[],
-  numericKeys: readonly string[] = [],
+  numericKeys: readonly string[] = numericColumns,
   sheetName = filename,
 ): void {
   const bytes = buildXlsxBytes(sheetName, cols, rows, numericKeys);

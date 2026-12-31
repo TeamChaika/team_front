@@ -6,8 +6,32 @@ import {
   DATA_CACHE_MAX_AGE_MS,
   deduplicatedDataFetch,
   getCachedData,
+  reportCacheKey,
   setCachedData,
 } from "../src/dataCache.ts";
+
+test("only signed-in analytics are reused within the same scope and version", () => {
+  const report = "/overview?start=2026-10-01";
+  assert.ok(reportCacheKey("a", report));
+  assert.notEqual(reportCacheKey("a", report), reportCacheKey("b", report));
+  assert.notEqual(reportCacheKey("a", report), reportCacheKey("a", report, "2"));
+  assert.equal(reportCacheKey(null, report), null);
+  for (const p of ["/deposits", "/profit-loss/report", "/documents/admin/staff", "/management"])
+    assert.equal(reportCacheKey("a", p), null);
+});
+
+test("late reads cannot refill a cleared cache or overwrite a forced reload", async () => {
+  for (const force of [false, true]) {
+    clearDataCache();
+    const pending = Promise.withResolvers();
+    const old = deduplicatedDataFetch("report", () => pending.promise);
+    if (force) await deduplicatedDataFetch("report", async () => "updated", true);
+    else clearDataCache();
+    pending.resolve("old");
+    await old;
+    assert.equal(getCachedData("report")?.value, force ? "updated" : undefined);
+  }
+});
 
 test("dataCache returns fresh/stale entries and expires after maxAge", () => {
   clearDataCache();

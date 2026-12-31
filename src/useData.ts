@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { api } from "./api";
-import { deduplicatedDataFetch, getCachedData } from "./dataCache";
+import { deduplicatedDataFetch, getCachedData, reportCacheKey } from "./dataCache";
 import { preparedRetryDelay } from "./preparedRetry";
+
+export const DataCacheScope = createContext<string | null>(null);
 
 export function useData<T>(
   path: string | null,
@@ -9,14 +11,16 @@ export function useData<T>(
   dataVersion?: string,
   retryPreparing = false,
 ) {
+  const scope = useContext(DataCacheScope);
+  const cacheKey = reportCacheKey(scope, path, dataVersion);
   const fetchedPath = useRef<string | null>(null);
   const manualRevision = useRef(0);
   const [data, setData] = useState<T | null>(() =>
-    path ? (getCachedData<T>(path)?.value ?? null) : null,
+    cacheKey ? (getCachedData<T>(cacheKey)?.value ?? null) : null,
   );
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(() =>
-    Boolean(path) && !getCachedData<T>(path ?? ""),
+    Boolean(path) && !(cacheKey && getCachedData<T>(cacheKey)),
   );
   const [refreshing, setRefreshing] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -27,7 +31,6 @@ export function useData<T>(
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     const isManualReload = revision !== manualRevision.current;
     manualRevision.current = revision;
-    const cacheKey = path ? `${dataVersion ?? ""}:${path}` : null;
     const cached =
       cacheKey && !isManualReload ? getCachedData<T>(cacheKey) : null;
     const preserve =
@@ -56,14 +59,15 @@ export function useData<T>(
     setRefreshing(Boolean(path));
 
     const fetchData = (retries: number) => {
-      if (!path || !cacheKey || !live) return;
+      if (!path || !live) return;
       setRefreshing(true);
       const run = () =>
-        deduplicatedDataFetch<T>(
+        // A shared read may outlive its first subscriber (also in StrictMode).
+        cacheKey ? deduplicatedDataFetch<T>(
           cacheKey,
-          () => api<T>(path, { signal: controller.signal }),
+          () => api<T>(path),
           isManualReload || retries > 0,
-        );
+        ) : api<T>(path, { signal: controller.signal });
       void run()
         .then((x) => {
           if (live) {
@@ -97,7 +101,7 @@ export function useData<T>(
       controller.abort();
       clearTimeout(retryTimer);
     };
-  }, [path, revision, keepPreviousOnReload, dataVersion, retryPreparing]);
+  }, [path, cacheKey, revision, keepPreviousOnReload, dataVersion, retryPreparing]);
 
   const reload = useCallback(() => setRevision((x) => x + 1), []);
   return { data, error, loading, refreshing, reload };

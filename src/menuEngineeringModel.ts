@@ -41,6 +41,15 @@ export type MenuEngineeringReport = {
   rows: MenuDishRow[];
 };
 
+export function menuCoverage(data: Pick<MenuEngineeringReport, "complete" | "loaded_days" | "expected_days">) {
+  const incomplete = !data.complete || data.loaded_days < data.expected_days;
+  return {
+    available: data.loaded_days > 0,
+    incomplete,
+    xyz: !incomplete && data.loaded_days >= 3,
+  };
+}
+
 export const QUADRANT_META: Record<
   Exclude<MenuQuadrant, "unknown">,
   { label: string; badgeColor: string; hint: string }

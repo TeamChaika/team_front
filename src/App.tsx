@@ -2,6 +2,7 @@ import { venueScope, drilldownDepartments } from "./venueArchiveModel";
 import { salesDefaultDepartments } from "./salesScope";
 import { hasProfitLossAccess } from "./profitLossModel";
 import Support from "./Support";
+import { useMediaQuery } from "@mantine/hooks";
 import { companyIntegrationsAllowed } from "./companyIntegrationsModel";
 import {
   tenantSectionReady,
@@ -9,9 +10,11 @@ import {
   tenantFeatureAllowed,
   type FeatureReadiness,
 } from "./tenantFeatureReadiness";
-import { getDashboardRuntime, tenantSections } from "./dashboardRuntime";
+import { getDashboardRuntime, reportAccess, tenantSections } from "./dashboardRuntime";
 import {
   useEffect,
+  useId,
+  type PropsWithChildren,
   useState,
   createContext,
   useContext,
@@ -81,6 +84,7 @@ import {
   type Meta,
 } from "./api";
 import { clearDataCache } from "./dataCache";
+import { DataCacheScope } from "./useData";
 import { CommandPalette } from "./CommandPalette";
 import {
   groupSections,
@@ -140,7 +144,8 @@ const PurchasePrices = lazy(() =>
 import { AssistantProvider } from "./AssistantContext";
 import { AssistantLayout, AssistantToggle } from "./AssistantRail";
 import { ErrorBoundary } from "./ErrorBoundary";
-import { RestaurantPicker } from "./RestaurantPicker";
+import { RestaurantPicker, restaurantSelectionLabel } from "./RestaurantPicker";
+import { purchasePriceFilters } from "./purchasePriceReport";
 const Indicators = lazy(() =>
   import("./Indicators").then((module) => ({ default: module.Indicators })),
 );
@@ -230,6 +235,8 @@ export const sections = [
 ];
 type Workspace = {
   meta: Meta;
+  reports: ReturnType<typeof reportAccess>;
+  allowedSections: readonly string[];
   departments: string[];
   includeArchived: boolean;
   setIncludeArchived: (value: boolean) => void;
@@ -380,6 +387,11 @@ export default function App({ tenant }: { tenant?: TenantDashboardOptions }) {
   return <WorkspaceApp tenant={tenant} />;
 }
 
+function SessionDataCache({ children }: PropsWithChildren) {
+  const id = useId();
+  return <DataCacheScope.Provider value={id}>{children}</DataCacheScope.Provider>;
+}
+
 function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
   const [meta, setMeta] = useState<Meta | null>(null),
     [checking, setChecking] = useState(true),
@@ -405,15 +417,22 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
     [end, setEnd] = useState(initialPeriod?.end ?? ""),
     [mobile, setMobile] = useState(false),
     [mobileFiltersOpen, setMobileFiltersOpen] = useState(false),
-    [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed),
+    [collapsePreference, setSidebarCollapsed] = useState(readSidebarCollapsed),
     [sidebarQuery, setSidebarQuery] = useState(""),
     [collapsedGroups, setCollapsedGroups] = useState(readCollapsedNavGroups),
     [glassStyle, setGlassStyle] = useState(readGlassStyle),
     [paletteOpen, setPaletteOpen] = useState(false);
   const [includeArchived, setIncludeArchived] = useState(false);
+  const sidebarCollapsed = useMediaQuery("(min-width: 961px)", false, {
+    getInitialValueInEffect: false,
+  }) && collapsePreference;
+  const compactFilters = useMediaQuery("(max-width: 720px)", false, {
+    getInitialValueInEffect: false,
+  });
   const overviewWorkspace = location.pathname === "/";
   const salesWorkspace = location.pathname === "/sales" || location.pathname === "/sales/";
-  const reportWorkspace = overviewWorkspace || salesWorkspace;
+  const menuWorkspace = /^\/menu-engineering\/?$/.test(location.pathname);
+  const reportWorkspace = overviewWorkspace || salesWorkspace || menuWorkspace;
   const archiveScope = reportWorkspace || location.pathname === "/indicators";
   const scope = venueScope(
     meta?.departments ?? [],
@@ -423,7 +442,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
     !archiveScope || includeArchived,
   );
   const salesDefault =
-    reportWorkspace && meta
+    (overviewWorkspace || salesWorkspace) && meta
       ? salesDefaultDepartments(
           { ...meta, departments: scope.venues },
           start,
@@ -588,6 +607,12 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
     };
   }, [meta?.user.id, passwordRequired]);
   useEffect(() => {
+    if (!compactFilters) {
+      setMobile(false);
+      setMobileFiltersOpen(false);
+    }
+  }, [compactFilters]);
+  useEffect(() => {
     setMobile(false);
     setMobileFiltersOpen(false);
     setSidebarQuery("");
@@ -721,6 +746,13 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
     tenant && !tenant.preserveHistoryReads
       ? (meta.feature_readiness ?? tenant.featureReadiness)
       : undefined;
+  const warehousePrices =
+    location.pathname === "/purchase-prices" &&
+    purchasePriceFilters(
+      new URLSearchParams(location.search),
+      !tenant && meta.warehouse_purchases_enabled === true,
+    ).kind === "warehouse";
+  const networkPrices = location.pathname === "/purchase-prices" && !warehousePrices;
   const financeAccess = meta.profit_loss_access;
   const showFinance = hasProfitLossAccess(financeAccess, Boolean(tenant))
     && !meta.warehouse_capabilities?.unsupported_sections.includes("profit-loss");
@@ -738,6 +770,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
       tenantSectionReady(featureReadiness, section),
   );
   if (showFinance && !allowed.includes("profit-loss")) allowed.push("profit-loss");
+  const reports = reportAccess(Boolean(tenant), meta, allowed);
   const shiftNowAllowed = canViewShiftNow(Boolean(tenant), meta.shift_now_enabled, allowed);
   const canManageIntegrations = companyIntegrationsAllowed(
     Boolean(tenant),
@@ -755,7 +788,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
       ? s.path === "/management" &&
         (tenant.ownerSetupAvailable || meta.can_manage || canManageIntegrations)
       : s.path === "/menu-engineering"
-        ? !tenant && allowed.includes("sales")
+        ? reports.menuEngineering
         : s.path === "/shift-now"
           ? shiftNowAllowed
           : s.path === "/management"
@@ -774,7 +807,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
       ? (!tenant || tenant.fullDashboard === true) &&
         tenantSectionReady(featureReadiness, "profile")
       : currentSection === "menu-engineering"
-        ? !tenant && allowed.includes("sales")
+        ? reports.menuEngineering
         : currentSection === "shift-now"
           ? shiftNowAllowed
           : currentSection === "management"
@@ -784,13 +817,12 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
     return <Navigate to={availableSections[0].path} replace />;
   const canAssistant =
     (!tenant || tenant.fullDashboard === true) &&
-    ["purchase-prices", "overview", "sales", "writeoffs", "balances"].some((sec) =>
-      allowed.includes(sec),
-    ) &&
+    (reports.purchaseAssistant || reports.analyticsAssistant) &&
     !tenant?.preserveHistoryReads &&
     tenantFeatureAllowed(featureReadiness, "assistant.chat", "read") &&
     tenantFeatureAllowed(featureReadiness, "assistant.chat", "write") &&
-    !["deposits", "management", "profile", "profit-loss"].includes(currentSection);
+    !["deposits", "management", "profile"].includes(currentSection) &&
+    (currentSection !== "profit-loss" || (!tenant && meta.profit_loss_access === "owner"));
   const ContentLayout = canAssistant ? AssistantLayout : Fragment;
   const title =
     currentSection === "profile"
@@ -801,9 +833,8 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
   const commercialWorkspace =
     ["/invoices", "/outgoing"].includes(location.pathname) &&
     new URLSearchParams(location.search).get("view") !== "analytics";
-  const datesEnabled = salesWorkspace || [
+  const datesEnabled = salesWorkspace || menuWorkspace || [
     "/",
-    "/menu-engineering",
     "/cash-shifts",
     "/invoices",
     "/outgoing",
@@ -885,7 +916,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
     } else if (!largeReportScope || queryDepartments.length !== meta.departments.length) {
       for (const id of queryDepartments) p.append("department_id", id);
     }
-    if (overviewWorkspace && !p.has("include_archived"))
+    if ((overviewWorkspace || menuWorkspace) && !p.has("include_archived"))
       p.set("include_archived", String(includeArchived));
     if (dates) {
       p.set("start", start);
@@ -894,9 +925,16 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
     return p.toString();
   };
   return (
+    <SessionDataCache key={JSON.stringify([
+      tenant?.companyId, meta.user.id, meta.user.role, meta.user.all_departments,
+      meta.sections, meta.departments.map((item) => item.id),
+      meta.warehouse_scope, meta.profit_loss_access, meta.can_manage,
+    ])}>
     <WorkspaceContext.Provider
       value={{
         meta: archiveScope ? { ...meta, departments: scope.venues } : meta,
+        reports,
+        allowedSections: allowed,
         departments: effectiveDepartments,
         includeArchived,
         setIncludeArchived,
@@ -1113,7 +1151,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
               </div>
             </aside>
             <div className="main-area">
-              <header className="topbar">
+              <header className={warehousePrices ? "topbar warehouse-prices-header" : "topbar"}>
                 <button
                   className="mobile-menu"
                   onClick={() => setMobile(true)}
@@ -1187,12 +1225,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                         : meta.user.id
                     }
                   />
-                  {canAssistant && !overviewWorkspace && <AssistantToggle />}
-                  {canAssistant && overviewWorkspace && (
-                    <span className="mobile-topbar-assistant">
-                      <AssistantToggle />
-                    </span>
-                  )}
+                  {canAssistant && (!overviewWorkspace || compactFilters) && <AssistantToggle />}
                 </div>
               </header>
               {currentAllowed &&
@@ -1220,15 +1253,9 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                       >
                         <IconBuildingStore size={14} />
                         <span>
-                          {location.pathname === "/purchase-prices"
+                          {networkPrices
                             ? "Вся сеть · закупки"
-                            : !scope.selected.length
-                              ? `Все рестораны (${scope.venues.length})`
-                              : scope.selected.length === 1
-                                ? (scope.venues.find(
-                                    (v) => v.id === scope.selected[0],
-                                  )?.name ?? "1 ресторан")
-                                : `Рестораны: ${scope.selected.length}`}
+                            : restaurantSelectionLabel(scope.venues, scope.selected, salesDefault)}
                         </span>
                         <IconChevronDown size={13} />
                       </button>
@@ -1266,7 +1293,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                       }
                     >
                       <div className="mobile-filter-sheet-head">
-                        <strong>Фильтры и период</strong>
+                        <strong>{location.pathname === "/purchase-prices" ? "Закупочные цены" : "Фильтры и период"}</strong>
                         <button
                           type="button"
                           className="mobile-filter-sheet-done"
@@ -1284,7 +1311,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                           <IconMenu2 />
                         </button>
                       )}
-                    {location.pathname === "/purchase-prices" ? (
+                    {networkPrices ? (
                       <span className="muted">
                         Закупочные цены по сети · все доступные заведения
                       </span>
@@ -1401,7 +1428,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                                   if (d) applyPeriod(d, d);
                                 }}
                               >
-                                Последний OLAP
+                                Последний день OLAP
                               </button>
                             )}
                             {meta.live_sales_enabled &&
@@ -1425,7 +1452,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                     {overviewWorkspace && (
                       <div className="overview-toolbar">
                         <div id="overview-toolbar" />
-                        {canAssistant && <AssistantToggle />}
+                        {canAssistant && !compactFilters && <AssistantToggle />}
                       </div>
                     )}
                     </div>
@@ -1522,6 +1549,8 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                             <ManagementPage
                               primary={!tenant && meta.user.role === "owner"}
                               expenseCatalogEnabled={canManageCatalog}
+                              plansEnabled={reports.managePlans}
+                              anomalyAlertsEnabled={reports.manageAlerts}
                               documentsEnabled={meta.documents_enabled}
                               purchaseDigestEnabled={
                                 !tenant && meta.can_manage === true && meta.purchase_digest_enabled === true
@@ -1530,6 +1559,10 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                                 !tenant && meta.can_manage === true && meta.low_markup_reports_enabled === true
                               }
                               integrationsEnabled={canManageIntegrations}
+                              timewebEnabled={
+                                !tenant && meta.can_manage === true &&
+                                meta.user.role === "owner" && meta.can_manage_timeweb === true
+                              }
                               integrationsOnly={
                                 canManageIntegrations &&
                                 !meta.can_manage &&
@@ -1567,7 +1600,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                         />
                         <Route
                           path="/menu-engineering"
-                          element={<MenuEngineeringPage />}
+                          element={scope.empty ? noActiveVenues : <MenuEngineeringPage key={query(true)} />}
                         />
                         <Route path="/shift-now" element={<ShiftNowPage />} />
                         <Route
@@ -1610,7 +1643,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                         />
                         <Route
                           path="/purchase-prices"
-                          element={<PurchasePrices />}
+                          element={<PurchasePrices tenant={Boolean(tenant)} />}
                         />
                         <Route path="/balances" element={<BalancesPage />} />
                         <Route path="/status" element={<StatusPage />} />
@@ -1736,5 +1769,6 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
         </AssistantProvider>
       </DocumentDataProvider>
     </WorkspaceContext.Provider>
+    </SessionDataCache>
   );
 }

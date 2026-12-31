@@ -1,4 +1,5 @@
 import type { SupportClient } from "./supportModel.ts";
+import type { Meta } from "./api";
 import type {
   PaymentDomainSettings,
   PaymentDomainWrite,
@@ -50,6 +51,27 @@ export function dashboardSectionAvailable(
   section: string,
 ) {
   return assigned?.includes(section) ?? true;
+}
+
+// Use the same effective permissions for menu items, direct links and API reads.
+export function reportAccess(
+  tenant: boolean,
+  meta: Pick<Meta, "warehouse_scope" | "can_manage" | "anomaly_alerts_enabled" | "warehouse_purchases_enabled" | "profit_loss_access">,
+  allowed: readonly string[],
+) {
+  const departmentReports = !tenant && meta.warehouse_scope?.mode !== "selected";
+  const plans = departmentReports && allowed.includes("overview");
+  return {
+    menuEngineering: departmentReports && allowed.includes("sales"),
+    plans,
+    managePlans: plans && meta.can_manage === true,
+    manageAlerts: !tenant && meta.can_manage === true && meta.anomaly_alerts_enabled === true,
+    purchaseAssistant: allowed.includes("purchase-prices"),
+    warehouseAssistant: !tenant && meta.warehouse_purchases_enabled === true,
+    analyticsAssistant: !tenant && (meta.profit_loss_access === "owner" || ["overview", "sales", "balances", "writeoffs", "transfers"].some(
+      (section) => allowed.includes(section),
+    )),
+  };
 }
 
 // iiko permits one report operation per connection. Keep this queue inside one

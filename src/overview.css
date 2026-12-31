@@ -209,7 +209,7 @@
   padding: 8px 5px;
 }
 .is-overview .date-filter label,
-.is-overview .reset-date {
+.is-overview .filterbar > .reset-date {
   display: none;
 }
 #overview-toolbar {
@@ -862,4 +862,9 @@
 }
 .overview-trend-quality[open] > summary {
   margin-bottom: 8px;
+}
+.overview-price-store {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
 }

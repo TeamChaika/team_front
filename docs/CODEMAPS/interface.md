@@ -2,9 +2,14 @@
 
 Срез: 2026-10-03, `547b503580ddde131e47ba655ce3087d9fb0fa5f`. Назад к [общей карте](../PROJECT_MAP.md).
 
+В [App.tsx](../../src/App.tsx) поиск в меню временно раскрывает группы с совпадениями среди разрешённых разделов. «Справочники и система» по умолчанию свёрнуты. [navigationModel.ts](../../src/navigationModel.ts) хранит выбор групп, [themePreference.ts](../../src/themePreference.ts) — цветовую схему и стиль оформления. Эффект стекла можно отключить в верхней панели. Вёрстка описана в [liquidGlass.css](../../src/liquidGlass.css).
+
+На экранах до 720 пикселей кнопки заведения и периода открывают общую панель фильтров. Складские закупки сохраняют выбор заведения, закупки по сети показывают область отчёта. В обоих случаях общего фильтра даты нет. В [анализе меню](../../src/MenuEngineeringPage.tsx) карточки и таблица используют общую сортировку и скрывают XYZ до загрузки полного периода минимум из трёх дней.
+
 | URL или задача | Компонент и источник |
 | --- | --- |
-| `/`, обзор | [Overview.tsx](../../src/Overview.tsx), [OverviewCards.tsx](../../src/OverviewCards.tsx); `GET /overview`, `GET /purchase-prices` |
+| `/`, обзор | [Overview.tsx](../../src/Overview.tsx), [OverviewCards.tsx](../../src/OverviewCards.tsx), `GET /overview`, `GET /purchase-prices?kind=warehouse&view=top_increases` для пяти наибольших удорожаний партии в рублях |
+| `/purchase-prices`, закупки | [PurchasePrices.tsx](../../src/PurchasePrices.tsx) и [WarehousePrices.tsx](../../src/WarehousePrices.tsx). Основной Dashboard при `warehouse_purchases_enabled: true` показывает фильтр заведений, склад, партию, цену до поставки, остаток в 09:00 МСК, историю и CSV. [Контракт](integrations.md) |
 | График за 30 завершённых дней | В основном кабинете отдельный `GET /overview` получает `view=trend` и выбранную календарную группировку. Смена показателя использует те же данные. При совпадении периода с полным обзором график берётся из него; клиентский кабинет сохраняет действующий запрос полного отчёта. |
 | `/indicators` | [Indicators.tsx](../../src/Indicators.tsx), [indicatorPeriods.ts](../../src/indicatorPeriods.ts), [indicatorRefresh.ts](../../src/indicatorRefresh.ts); `GET /indicators/filters`, один `POST /indicators/query` на видимую страницу за цикл; при `loading` тот же запрос повторяется после `retry_after`. Скрытая вкладка приостанавливает проверку, скрытие всех карточек прекращает запросы. Значения и время каждого периода сохраняются в карточках; повтор после ошибки запрашивает общий отчёт. |
 | `/sales?kind=...` | `SalesPage` в [pages.tsx](../../src/pages.tsx); `GET /sales/:kind` |
