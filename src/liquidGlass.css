@@ -152,14 +152,33 @@
 .mobile-filter-sheet-head {
   display: none;
 }
-.mobile-topbar-assistant {
-  display: none;
-}
-
-@media (max-width: 720px) {
-  .mobile-topbar-assistant {
-    display: inline-flex;
+@media (max-width: 1080px) {
+  .topbar-search-btn > span,
+  .topbar-search-btn kbd {
+    display: none;
   }
+  .topbar .support-trigger,
+  .topbar .site-assistant-toggle,
+  .topbar .topbar-search-btn {
+    width: 36px;
+    height: 36px;
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .topbar .support-trigger .mantine-Button-label,
+  .topbar .site-assistant-toggle .mantine-Button-label {
+    display: none;
+  }
+  .topbar .mantine-Button-section {
+    margin-inline: 0;
+  }
+  .topbar .breadcrumb > strong {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+@media (max-width: 720px) {
   .mobile-filter-capsule {
     display: flex;
     gap: 8px;
@@ -306,6 +325,18 @@
     gap: 8px;
     padding: 0 12px 14px;
   }
+  .menu-mobile-sort {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .menu-mobile-sort button {
+    padding-inline: 8px;
+  }
+  .menu-mobile-head strong {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
   .menu-mobile-card {
     padding: 12px;
     border: 1px solid var(--border);
@@ -328,17 +359,23 @@
   }
   .menu-mobile-metrics {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 8px;
     padding-top: 8px;
     border-top: 1px solid var(--border);
     font-size: 11px;
   }
   .menu-mobile-metrics > div {
+    grid-column: span 2;
     display: flex;
     flex-direction: column;
     gap: 2px;
     min-width: 0;
+  }
+  .menu-mobile-metrics > div:nth-child(2),
+  .menu-mobile-metrics > div:nth-child(3) {
+    grid-column: span 3;
+    grid-row: 1;
   }
   .menu-mobile-metrics small {
     color: var(--muted);
@@ -346,9 +383,7 @@
   }
   .menu-mobile-metrics strong {
     font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
   }
 }
 

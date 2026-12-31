@@ -9,6 +9,23 @@ import {
 
 type Restaurant = { id: string; name: string };
 
+export function restaurantSelectionLabel(
+  restaurants: Restaurant[],
+  value: string[],
+  defaultDepartments?: string[] | null,
+) {
+  const allLabel = `Все рестораны (${restaurants.length})`;
+  const defaultLabel = defaultDepartments
+    ? `С синхронизацией (${defaultDepartments.length} из ${restaurants.length})`
+    : allLabel;
+  return !value.length
+    ? defaultLabel
+    : value.length === 1
+      ? (restaurants.find((r) => r.id === value[0])?.name ??
+        "Выбранный ресторан")
+      : `Рестораны: ${value.length} из ${restaurants.length}`;
+}
+
 export function RestaurantPicker({
   restaurants,
   value,
@@ -24,16 +41,9 @@ export function RestaurantPicker({
   const [opened, setOpened] = useState(false);
   const [draft, setDraft] = useState(value);
   const [search, setSearch] = useState("");
-  const allLabel = `Все рестораны (${restaurants.length})`;
-  const defaultLabel = defaultDepartments
-    ? `С синхронизацией (${defaultDepartments.length} из ${restaurants.length})`
-    : allLabel;
-  const label = !value.length
-    ? defaultLabel
-    : value.length === 1
-      ? (restaurants.find((r) => r.id === value[0])?.name ??
-        "Выбранный ресторан")
-      : `Рестораны: ${value.length} из ${restaurants.length}`;
+  const allLabel = restaurantSelectionLabel(restaurants, []);
+  const defaultLabel = restaurantSelectionLabel(restaurants, [], defaultDepartments);
+  const label = restaurantSelectionLabel(restaurants, value, defaultDepartments);
   const normalize = (text: string) =>
     text.toLocaleLowerCase("ru-RU").replaceAll("ё", "е");
   const matches = restaurants.filter((r) =>
