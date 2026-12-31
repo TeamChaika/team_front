@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Button, Checkbox, Popover, TextInput } from "@mantine/core";
+import { Button, Checkbox, Drawer, Popover, TextInput } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import {
   IconBuildingStore,
   IconChevronDown,
@@ -36,6 +37,7 @@ export function RestaurantPicker({
   defaultDepartments?: string[] | null;
   onChange: (ids: string[]) => void;
 }) {
+  const isMobile = useMediaQuery("(max-width: 720px)");
   const [opened, setOpened] = useState(false);
   const [draft, setDraft] = useState(value);
   const [search, setSearch] = useState("");
@@ -54,99 +56,130 @@ export function RestaurantPicker({
     );
   }
 
+  function openPicker() {
+    if (!opened) {
+      setDraft(value);
+      setSearch("");
+    }
+    setOpened(!opened);
+  }
+
+  const trigger = (
+    <button
+      type="button"
+      className="restaurant-select restaurant-picker-trigger"
+      aria-label={`Выбор ресторанов: ${label}`}
+      aria-expanded={opened}
+      onClick={openPicker}
+    >
+      <IconBuildingStore size={16} aria-hidden="true" />
+      <span>{label}</span>
+      <IconChevronDown size={14} aria-hidden="true" />
+    </button>
+  );
+
+  const pickerBody = (
+    <>
+      <TextInput
+        aria-label="Поиск ресторанов"
+        placeholder="Найти ресторан…"
+        leftSection={<IconSearch size={15} />}
+        value={search}
+        onChange={(event) => setSearch(event.currentTarget.value)}
+        size={isMobile ? "sm" : "xs"}
+        data-autofocus
+      />
+      <Checkbox
+        label={defaultLabel}
+        checked={draft.length === 0}
+        onChange={() => setDraft([])}
+        className="restaurant-picker-all"
+      />
+      {defaultDepartments && (
+        <Checkbox
+          label={allLabel}
+          checked={draft.length === restaurants.length}
+          onChange={() =>
+            setDraft(
+              draft.length === restaurants.length
+                ? []
+                : restaurants.map((venue) => venue.id),
+            )
+          }
+          className="restaurant-picker-all"
+        />
+      )}
+      <div
+        className="restaurant-picker-options"
+        role="group"
+        aria-label="Список ресторанов"
+      >
+        {matches.map((restaurant) => (
+          <Checkbox
+            key={restaurant.id}
+            label={restaurant.name}
+            checked={draft.includes(restaurant.id)}
+            onChange={() => toggle(restaurant.id)}
+            className="restaurant-picker-option"
+          />
+        ))}
+        {!matches.length && <p className="muted">Рестораны не найдены</p>}
+      </div>
+      <div className="restaurant-picker-actions">
+        <span className="muted" aria-live="polite">
+          {draft.length
+            ? `Выбрано: ${draft.length}`
+            : defaultDepartments
+              ? `Выбрано: ${defaultDepartments.length}`
+              : "Вся доступная сеть"}
+        </span>
+        <Button
+          size={isMobile ? "sm" : "xs"}
+          onClick={() => {
+            onChange([...draft].sort());
+            setOpened(false);
+          }}
+        >
+          Применить
+        </Button>
+      </div>
+    </>
+  );
+
+  if (isMobile) {
+    return (
+      <>
+        {trigger}
+        <Drawer
+          opened={opened}
+          onClose={() => setOpened(false)}
+          position="bottom"
+          size="78dvh"
+          zIndex={400}
+          title="Выбор ресторанов"
+          className="restaurant-picker-drawer"
+          closeButtonProps={{ "aria-label": "Закрыть выбор ресторанов" }}
+        >
+          <div className="restaurant-picker-sheet">{pickerBody}</div>
+        </Drawer>
+      </>
+    );
+  }
+
   return (
     <Popover
       opened={opened}
       onChange={setOpened}
       position="bottom-start"
       width={320}
+      middlewares={{ flip: true, shift: true }}
       shadow="md"
       trapFocus
       returnFocus
     >
-      <Popover.Target>
-        <button
-          type="button"
-          className="restaurant-select restaurant-picker-trigger"
-          aria-label={`Выбор ресторанов: ${label}`}
-          aria-expanded={opened}
-          onClick={() => {
-            if (!opened) {
-              setDraft(value);
-              setSearch("");
-            }
-            setOpened(!opened);
-          }}
-        >
-          <IconBuildingStore size={16} aria-hidden="true" />
-          <span>{label}</span>
-          <IconChevronDown size={14} aria-hidden="true" />
-        </button>
-      </Popover.Target>
+      <Popover.Target>{trigger}</Popover.Target>
       <Popover.Dropdown className="restaurant-picker-dropdown">
-        <TextInput
-          aria-label="Поиск ресторанов"
-          placeholder="Найти ресторан…"
-          leftSection={<IconSearch size={15} />}
-          value={search}
-          onChange={(event) => setSearch(event.currentTarget.value)}
-          size="xs"
-          data-autofocus
-        />
-        <Checkbox
-          label={defaultLabel}
-          checked={draft.length === 0}
-          onChange={() => setDraft([])}
-          className="restaurant-picker-all"
-        />
-        {defaultDepartments && (
-          <Checkbox
-            label={allLabel}
-            checked={draft.length === restaurants.length}
-            onChange={() =>
-              setDraft(
-                draft.length === restaurants.length
-                  ? []
-                  : restaurants.map((venue) => venue.id),
-              )
-            }
-            className="restaurant-picker-all"
-          />
-        )}
-        <div
-          className="restaurant-picker-options"
-          role="group"
-          aria-label="Список ресторанов"
-        >
-          {matches.map((restaurant) => (
-            <Checkbox
-              key={restaurant.id}
-              label={restaurant.name}
-              checked={draft.includes(restaurant.id)}
-              onChange={() => toggle(restaurant.id)}
-              className="restaurant-picker-option"
-            />
-          ))}
-          {!matches.length && <p className="muted">Рестораны не найдены</p>}
-        </div>
-        <div className="restaurant-picker-actions">
-          <span className="muted" aria-live="polite">
-            {draft.length
-              ? `Выбрано: ${draft.length}`
-              : defaultDepartments
-                ? `Выбрано: ${defaultDepartments.length}`
-                : "Вся доступная сеть"}
-          </span>
-          <Button
-            size="xs"
-            onClick={() => {
-              onChange([...draft].sort());
-              setOpened(false);
-            }}
-          >
-            Применить
-          </Button>
-        </div>
+        {pickerBody}
       </Popover.Dropdown>
     </Popover>
   );
