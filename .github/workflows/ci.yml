@@ -81,7 +81,7 @@ jobs:
           gzip -dc /tmp/asset.gz | cmp "$asset" -
           test "$(curl -sS -o /dev/null -w '%{http_code}' "$base/assets/missing.js")" = 404
       - name: Save deployable frontend
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: frontend-dist-${{ github.sha }}
           path: dist/
