@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Alert, Badge, Button, SegmentedControl, TextInput } from "@mantine/core";
+import { Alert, Badge, Button, NativeSelect, SegmentedControl, TextInput } from "@mantine/core";
 import { IconDownload, IconSearch } from "@tabler/icons-react";
 import { useWorkspace } from "./App";
 import { money, number } from "./api";
@@ -8,6 +8,7 @@ import { Feedback, PageTitle } from "./pages";
 import { useData } from "./useData";
 import {
   filterMenuRows,
+  menuCoverage,
   QUADRANT_META,
   type MenuEngineeringReport,
   type MenuQuadrant,
@@ -20,6 +21,8 @@ export default function MenuEngineeringPage() {
   const q = w.query(true);
   const path = w.start && w.end ? `/menu-engineering?${q}` : null;
   const state = useData<MenuEngineeringReport>(path, true);
+  const data = state.data;
+  const coverage = data ? menuCoverage(data) : null;
   const [quadrant, setQuadrant] = useState<string>("all");
   const [abc, setAbc] = useState<string>("all");
   const [xyz, setXyz] = useState<string>("all");
@@ -32,7 +35,7 @@ export default function MenuEngineeringPage() {
       state.data?.rows ?? [],
       quadrant,
       abc,
-      xyz,
+      coverage?.xyz ? xyz : "all",
       search,
     );
     return [...base].sort((a, b) => {
@@ -40,7 +43,7 @@ export default function MenuEngineeringPage() {
       const bv = Number(b[sortBy] ?? -Infinity);
       return sortDir === "desc" ? bv - av : av - bv;
     });
-  }, [state.data?.rows, quadrant, abc, xyz, search, sortBy, sortDir]);
+  }, [state.data?.rows, quadrant, abc, xyz, coverage?.xyz, search, sortBy, sortDir]);
 
   function toggleSort(key: SortKey) {
     if (sortBy === key) setSortDir((d) => (d === "desc" ? "asc" : "desc"));
@@ -51,9 +54,9 @@ export default function MenuEngineeringPage() {
   }
 
   function exportExcel() {
-    if (!state.data) return;
+    if (!data || !coverage?.available) return;
     downloadXlsx(
-      `menu-engineering-${w.start}-${w.end}`,
+      `menu-engineering-${w.start}-${w.end}${coverage.incomplete ? "-partial" : ""}`,
       [
         { key: "dish_name", label: "Блюдо" },
         { key: "quadrant", label: "Группа меню" },
@@ -66,9 +69,12 @@ export default function MenuEngineeringPage() {
         { key: "gross_profit", label: "Прибыль, ₽" },
         { key: "margin_pct", label: "Маржа, %" },
         { key: "markup_pct", label: "Наценка, %" },
+        ...(coverage.incomplete ? [{ key: "coverage", label: "Загружено дней" }] : []),
       ],
       filtered.map((row) => ({
         ...row,
+        xyz: coverage.xyz ? row.xyz : null,
+        coverage: `${data.loaded_days} из ${data.expected_days}`,
         quadrant:
           row.quadrant === "unknown"
             ? "Без себестоимости"
@@ -79,7 +85,6 @@ export default function MenuEngineeringPage() {
     );
   }
 
-  const data = state.data;
   const quadrants: Exclude<MenuQuadrant, "unknown">[] = [
     "star",
     "plowhorse",
@@ -97,7 +102,7 @@ export default function MenuEngineeringPage() {
             size="xs"
             variant="light"
             leftSection={<IconDownload size={15} />}
-            disabled={!filtered.length}
+            disabled={!coverage?.available || !filtered.length}
             onClick={exportExcel}
           >
             Скачать Excel (.xlsx)
@@ -105,12 +110,19 @@ export default function MenuEngineeringPage() {
         }
       />
       <Feedback state={state}>
-        {data && (
+        {data && coverage?.incomplete && (
+          <Alert color="orange" mb="md">
+            Загружено {data.loaded_days} из {data.expected_days} дней.
+            {" "}{coverage.available
+              ? "Показатели и группы блюд рассчитаны только по загруженным дням. Для XYZ нужен полный период."
+              : "Продажи блюд за этот период ещё не загружены. Выберите завершённые дни."}
+          </Alert>
+        )}
+        {data && coverage?.available && (
           <>
-            {!data.complete && (
-              <Alert color="orange" mb="md">
-                Загружено {data.loaded_days} из {data.expected_days} дней
-                выбранного периода.
+            {!coverage.incomplete && !coverage.xyz && (
+              <Alert color="blue" mb="md">
+                Для оценки стабильности спроса XYZ выберите минимум три дня.
               </Alert>
             )}
             <div className="kpi-grid">
@@ -162,6 +174,7 @@ export default function MenuEngineeringPage() {
                   <SegmentedControl
                     size="xs"
                     value={xyz}
+                    disabled={!coverage.xyz}
                     onChange={setXyz}
                     data={[
                       { value: "all", label: "Все XYZ" },
@@ -256,7 +269,7 @@ export default function MenuEngineeringPage() {
                         </td>
                         <td>
                           <Badge variant="outline" color="gray" size="sm">
-                            {row.abc_revenue} / {row.xyz}
+                            {row.abc_revenue} / {coverage.xyz ? row.xyz : "—"}
                           </Badge>
                         </td>
                         <td className="numeric">{number(row.quantity)}</td>
@@ -281,6 +294,23 @@ export default function MenuEngineeringPage() {
                 )}
               </div>
               <div className="menu-mobile-list">
+                <div className="menu-mobile-sort">
+                  <NativeSelect
+                    aria-label="Сортировка блюд"
+                    value={sortBy}
+                    data={[
+                      { value: "revenue", label: "Выручка, ₽" },
+                      { value: "quantity", label: "Порций" },
+                      { value: "gross_profit", label: "Прибыль, ₽" },
+                      { value: "margin_pct", label: "Маржа, %" },
+                      { value: "markup_pct", label: "Наценка, %" },
+                    ]}
+                    onChange={(event) => toggleSort(event.currentTarget.value as SortKey)}
+                  />
+                  <Button variant="light" onClick={() => toggleSort(sortBy)}>
+                    {sortDir === "desc" ? "↓ По убыванию" : "↑ По возрастанию"}
+                  </Button>
+                </div>
                 {filtered.map((row, idx) => (
                   <article
                     key={row.dish_id ?? `m-${row.dish_name}-${idx}`}
@@ -303,7 +333,7 @@ export default function MenuEngineeringPage() {
                           </Badge>
                         )}
                         <Badge variant="outline" color="gray" size="xs">
-                          {row.abc_revenue}/{row.xyz}
+                          {row.abc_revenue} / {coverage.xyz ? row.xyz : "—"}
                         </Badge>
                       </div>
                     </div>
@@ -315,6 +345,18 @@ export default function MenuEngineeringPage() {
                       <div>
                         <small>Выручка</small>
                         <strong>{money(row.revenue)} ₽</strong>
+                      </div>
+                      <div>
+                        <small>Прибыль</small>
+                        <strong>{money(row.gross_profit)} ₽</strong>
+                      </div>
+                      <div>
+                        <small>Наценка</small>
+                        <strong>
+                          {row.markup_pct !== null
+                            ? `${Number(row.markup_pct).toFixed(0)}%`
+                            : "—"}
+                        </strong>
                       </div>
                       <div>
                         <small>Маржа</small>

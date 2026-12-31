@@ -1,0 +1,35 @@
+export const currencyKeys = new Set([
+  "writeoff_sum",
+  "price",
+  "sum",
+  "cost",
+  "revenue",
+  "discount",
+  "return_sum",
+  "event_sum",
+  "order_sum_after_discount",
+  "pay_orders",
+  "sales_cash",
+  "sales_card",
+  "sales_credit",
+  "session_start_cash",
+  "sum_writeoff_orders",
+  "pay_in",
+  "pay_out",
+  "pay_income",
+  "cash_remain",
+  "cash_diff",
+]);
+export const numberKeys = new Set([
+  "amount",
+  "actual_amount",
+  "amount_in",
+  "amount_middle",
+  "amount_out",
+  "checks",
+  "guests",
+  "quantity",
+  "days",
+]);
+
+export const numericColumns = [...currencyKeys, ...numberKeys];

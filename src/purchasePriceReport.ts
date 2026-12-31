@@ -10,20 +10,35 @@ export function canReadPurchaseImpact(warehouseMode?: "all" | "selected") {
   return warehouseMode !== "selected";
 }
 
+// The list can finish loading before the 09:00 snapshot is published. Only
+// retry an entirely missing snapshot briefly. An absent item may stay absent.
+export function waitingForMorningStock(
+  rows: { morning_at?: string | null; morning_reason?: string | null }[],
+  now = Date.now(),
+) {
+  const date = rows[0]?.morning_at?.slice(0, 10);
+  if (!date) return false;
+  const age = now - Date.parse(date + "T09:00:00+03:00");
+  return age >= 0 && age < 10 * 60_000 &&
+    rows.every((row) => row.morning_reason === "missing");
+}
+
 const filterDefaults = {
-  kind: "receipts",
+  kind: "warehouse",
   exclude_household: true,
   recent_only: true,
   product: null as string | null,
+  store: null as string | null,
   direction: "all",
   threshold: "0",
-  sort: "date",
+  sort: "lot_desc",
   page: 1,
 };
 export type PurchasePriceFilters = typeof filterDefaults;
 
 export function purchasePriceFilters(
   params: URLSearchParams,
+  warehouseEnabled = false,
 ): PurchasePriceFilters {
   function option(
     key: "kind" | "direction" | "threshold" | "sort",
@@ -33,11 +48,23 @@ export function purchasePriceFilters(
     return value && values.includes(value) ? value : filterDefaults[key];
   }
   const page = Number(params.get("page"));
+  const requested = option("kind", [
+    "warehouse",
+    "receipts",
+    "all",
+    "unlinked",
+    "linked",
+  ]);
+  const kind =
+    requested === "warehouse" && !warehouseEnabled ? "receipts" : requested;
+  const warehouse = kind === "warehouse";
+  const sort = params.get("sort");
   return {
-    kind: option("kind", ["receipts", "all", "unlinked", "linked"]),
+    kind,
     exclude_household: params.get("exclude_household") !== "false",
     recent_only: params.get("recent_only") !== "false",
     product: params.get("product") || null,
+    store: warehouse ? params.get("store") || null : null,
     direction: option("direction", [
       "all",
       "rise",
@@ -46,15 +73,22 @@ export function purchasePriceFilters(
       "no_history",
     ]),
     threshold: option("threshold", ["0", "1", "5", "10"]),
-    sort: option("sort", [
-      "date",
-      "date_asc",
-      "percent",
-      "percent_asc",
-      "percent_desc",
-      "weekly_asc",
-      "weekly_desc",
-    ]),
+    sort:
+      sort &&
+      [
+        "date",
+        "date_asc",
+        "percent",
+        "percent_asc",
+        "percent_desc",
+        ...(warehouse
+          ? ["lot_asc", "lot_desc"]
+          : ["weekly_asc", "weekly_desc"]),
+      ].includes(sort)
+        ? sort
+        : warehouse
+          ? filterDefaults.sort
+          : "date",
     page: Number.isSafeInteger(page) && page >= 1 ? page : 1,
   };
 }
@@ -87,7 +121,8 @@ export function purchasePriceReportPath(
   if (recentOnly) params.set("recent_period", "month");
   else params.delete("recent_period");
   params.delete("include_impact");
-  if (includeImpact) params.set("include_impact", "true");
+  if (includeImpact && kind !== "warehouse")
+    params.set("include_impact", "true");
   return "/purchase-prices?" + params.toString();
 }
 

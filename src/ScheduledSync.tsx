@@ -6,6 +6,7 @@ import { watchSchedule } from "./statusSchedule";
 import {
   manualSyncControl,
   reconcileSyncRequests,
+  showManualSyncResult,
   syncRequestObserved,
   type ScheduledSyncTask,
 } from "./scheduledSyncModel";
@@ -266,16 +267,15 @@ export function ScheduledSync({
                         {awaitingStatus ? "Обновляем статус…" : control.reason}
                       </small>
                     )}
-                    {manual?.state &&
-                      !["pending", "running"].includes(manual.state) && (
-                        <small>
-                          Ручной: {labels[manual.state]}
-                          {manual.finished_at
-                            ? ` · ${dateText(manual.finished_at)}`
-                            : ""}
-                          {manual.error_code ? ` · ${manual.error_code}` : ""}
-                        </small>
-                      )}
+                    {manual?.state && showManualSyncResult(manual) && (
+                      <small>
+                        Ручной: {labels[manual.state]}
+                        {manual.finished_at
+                          ? ` · ${dateText(manual.finished_at)}`
+                          : ""}
+                        {manual.error_code ? ` · ${manual.error_code}` : ""}
+                      </small>
+                    )}
                     {message && (message.error || awaitingStatus) && (
                       <Alert
                         color={message.error ? "red" : "teal"}

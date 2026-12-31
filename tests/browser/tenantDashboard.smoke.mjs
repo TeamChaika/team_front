@@ -272,6 +272,10 @@ try {
     )
     .then((response) => response.json());
   await page.goto("https://client.example.test/profile");
+  const system = page.getByRole("button", { name: /Справочники и система/ });
+  await system.waitFor();
+  assert.equal(await system.getAttribute("aria-expanded"), "false");
+  await system.click();
   await page.getByRole("link", { name: "Управление", exact: true }).waitFor();
   await page
     .getByRole("heading", { name: "Мой профиль", exact: true })
@@ -439,6 +443,8 @@ try {
   contextWorkingOverride = false;
   await page.goto("https://client.example.test/management");
   await page.getByRole("tab", { name: "Заведения и терминалы" }).waitFor();
+  assert.equal(await page.getByRole("tab", { name: /Планы|Алерты Telegram/ }).count(), 0);
+  assert.equal(await page.getByRole("link", { name: /Анализ меню/ }).count(), 0);
   assert.equal(
     await page.getByRole("link", { name: "Списания", exact: true }).count(),
     1,

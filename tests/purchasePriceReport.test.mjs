@@ -8,6 +8,7 @@ import {
   purchaseImpactNotice,
   purchasePriceReportPath,
   updatePurchasePriceFilters,
+  waitingForMorningStock,
   waitingForPurchaseImpact,
 } from "../src/purchasePriceReport.ts";
 import { csvPrice, price, signed } from "../src/purchasePriceFormat.ts";
@@ -21,6 +22,18 @@ test("sub-kopeck changes remain visible and exports preserve the API decimal", (
   assert.equal(signed(null), "—");
   assert.equal(csvPrice("-0.00036671835358127976148638283073564"), "-0,00036671835358127976148638283073564");
   assert.equal(csvPrice(null), null);
+});
+
+test("morning stock retries only a missing report near 09:00 MSK", () => {
+  const row = { morning_at: "2026-11-24T09:00:00", morning_reason: "missing" };
+  const at = Date.parse("2026-11-24T06:00:00Z");
+  assert.equal(waitingForMorningStock([row], at - 1), false);
+  assert.equal(waitingForMorningStock([row], at), true);
+  assert.equal(waitingForMorningStock([row], at + 120_000), true);
+  assert.equal(waitingForMorningStock([row], at + 600_000), false);
+  assert.equal(waitingForMorningStock([], at), false);
+  assert.equal(waitingForMorningStock([{ ...row, morning_reason: "restricted" }], at), false);
+  assert.equal(waitingForMorningStock([row, { ...row, morning_reason: null }], at), false);
 });
 
 test("only a complete prepared window ending on the target day stops refreshes", () => {
@@ -68,15 +81,23 @@ test("price filters reset the page while keeping other selections and unrelated 
   );
 });
 
-test("receipt purchases are the default while explicit legacy modes keep their URL meaning", () => {
-  assert.equal(purchasePriceFilters(new URLSearchParams()).kind, "receipts");
-  for (const kind of ["all", "unlinked", "linked"]) {
-    assert.equal(purchasePriceFilters(new URLSearchParams(`kind=${kind}`)).kind, kind);
+test("warehouse comparison defaults to lot delta and explicit network URLs stay valid", () => {
+  const filters = (search = "") => purchasePriceFilters(new URLSearchParams(search), true);
+  const defaults = filters();
+  assert.equal(defaults.kind, "warehouse");
+  assert.equal(defaults.sort, "lot_desc");
+  assert.equal(filters("sort=weekly_asc").sort, "lot_desc");
+  assert.equal(filters("store=abc&sort=lot_asc").store, "abc");
+  assert.equal(filters("kind=receipts&store=abc&sort=lot_desc").store, null);
+  assert.equal(filters("kind=receipts").sort, "date");
+  for (const kind of ["receipts", "all", "unlinked", "linked"]) {
+    assert.equal(filters(`kind=${kind}`).kind, kind);
   }
-  const changed = updatePurchasePriceFilters(new URLSearchParams("kind=linked&page=3"), { kind: "receipts" });
+  const changed = updatePurchasePriceFilters(new URLSearchParams("kind=linked&page=3"), { kind: "warehouse" });
   assert.equal(changed.has("kind"), false);
   assert.equal(changed.has("page"), false);
   assert.match(purchasePriceReportPath("rms_id=abc", "receipts", true, true, false), /kind=receipts/);
+  assert.doesNotMatch(purchasePriceReportPath("include_impact=true", "warehouse", true, true, true), /include_impact/);
 });
 
 test("pending or missing prepared impact gives one update notice", () => {
@@ -101,7 +122,7 @@ const stubs = {
   "./PurchaseImpact": "export const PurchaseImpact=()=>null;",
   "./PurchaseModal": "export const PurchaseModal=()=>null;",
   "./api":
-    'export { reportTimeText, dateText } from "./src/api.ts";export const number=v=>v;export const csv=()=>{};',
+    'export { reportTimeText, dateText } from "./src/api.ts";export const number=v=>v;export const csv=(...a)=>globalThis.purchaseCsv=a;',
   "price-react":
     'export * from "react";export const useEffect=effect=>globalThis.purchaseTestEffect?.(effect);',
   "react-router-dom":
@@ -110,17 +131,19 @@ const stubs = {
     'import React from "react";export const Button=({children,disabled,onClick})=>{globalThis.purchaseTestButtons?.set(children,onClick);return React.createElement("button",{disabled},children)};export const Select=()=>null;export const Checkbox=()=>null;',
   "@mantine/hooks": "export const useElementSize=()=>({ref:null,width:740});",
   "@tabler/icons-react":
-    "export const IconArrowUpRight=()=>null;export const IconDownload=()=>null;",
+    "export const IconArrowUpRight=()=>null,IconDownload=()=>null,IconArrowRight=()=>null,IconBell=()=>null,IconChartBar=()=>null,IconCheck=()=>null,IconDatabase=()=>null,IconTrendingUp=()=>null;",
 };
 const bundled = await build({
   stdin: {
     contents: `
       import { PurchasePrices, PriceDetails } from "./src/PurchasePrices";
+      import { PriceLeaders } from "./src/OverviewCards";
       import { LiveDataNotice, SalesDataNotice } from "./src/LiveDataNotice";
       import { renderToStaticMarkup } from "react-dom/server";
       import React from "react";
       export { csv as saveCsv } from "./src/api.ts";
       export const render = () => renderToStaticMarkup(React.createElement(PurchasePrices));
+      export const renderLeaders = (rows, kind="warehouse") => renderToStaticMarkup(React.createElement(PriceLeaders, { prices: {data: {rows, kind}} }));
       export const renderDetails = (row, scope, kind) => renderToStaticMarkup(React.createElement(PriceDetails, { row, scope, kind }));
       export const liveNotice = source => renderToStaticMarkup(React.createElement(LiveDataNotice, { source }));
       export const salesNotice = (data, onRefresh) => renderToStaticMarkup(React.createElement(SalesDataNotice, { data, onRefresh }));
@@ -158,7 +181,7 @@ const bundled = await build({
     },
   ],
 });
-const { render, renderDetails, liveNotice, salesNotice, saveCsv } = await import(
+const { render, renderLeaders, renderDetails, liveNotice, salesNotice, saveCsv } = await import(
   `data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString("base64")}`
 );
 test("CSV retains numeric negative decimals while escaping spreadsheet formulas", async () => {
@@ -218,6 +241,153 @@ function renderReport(mode, period, rows = [row]) {
   };
   return render();
 }
+
+const local = {
+  ...row,
+  document_id: "invoice-a",
+  document_number: "А-123",
+  supplier: "Учебный поставщик",
+  store: "Учебная кухня", store_id: "store-a", department: "Кафе",
+  previous: { price: "100", date: "2026-10-04", count: 1, receipts: [] },
+  lot_delta: "20.10", stock_as_of: "2026-10-06T23:59:59", stock_price: "95.2", stock_percent: "26.05",
+  stock_reason: null, morning_at: "2026-10-12T06:00:00Z", morning_amount: "0", morning_reason: null,
+};
+function renderWarehouse(rows, search = "") {
+  globalThis.purchaseTestSearch = search;
+  globalThis.purchaseTestWorkspace = {
+    meta: { warehouse_purchases_enabled: true, sections: ["purchase-prices", "balances"], warehouse_scope: { mode: "selected" } },
+    query: () => "department_id=cafe&start=2026-10-12&end=2026-10-12",
+  };
+  globalThis.purchaseTestCalls = [];
+  globalThis.purchaseTestReport = {
+    kind: "warehouse", exclude_household: true, recent_only: true, history_size: 6, rows,
+  };
+  return render();
+}
+
+test("warehouse table, filters and CSV use a local price per invoice, separate from the morning quantity", () => {
+  const second = { ...local, document_id: "invoice-b", document_number: "Б-456", lot_delta: "86.50", percent: "2", morning_amount: "-1.2" };
+  const firstEver = { ...local, store_id: "store-c", store: "Учебный бар", document_id: "invoice-c", document_number: "В-789", previous: { price: null, count: 0 }, lot_delta: null, delta: null, percent: null, stock_price: null, stock_reason: "unit_mismatch", morning_amount: null, morning_reason: "missing" };
+  const rows = [firstEver, local, second];
+  globalThis.purchaseTestButtons = new Map();
+  try {
+    const html = renderWarehouse(rows);
+    assert.match(globalThis.purchaseTestCalls[0], /department_id=cafe&kind=warehouse/);
+    assert.doesNotMatch(globalThis.purchaseTestCalls[0], /include_impact|start=|end=/);
+    assert.doesNotMatch(html, /за неделю|средняя предыдущих|href="\/(invoices|products)\//i);
+    assert.ok(html.indexOf("Б-456") < html.indexOf("А-123") && html.indexOf("А-123") < html.indexOf("В-789"));
+    for (const text of ["Учебная кухня", "Учебный поставщик", "04.10.2026", "07.10.2026", "+26,05%", "+20%", "95,2", "0 кг", "-1.2 кг", "Остаток в 09:00 МСК", "12.10.2026", "Другая единица измерения", "Нет данных об остатке"]) {
+      assert.ok(html.includes(text), text);
+    }
+    globalThis.purchaseTestButtons.get("CSV · все найденные")();
+    const [, columns, exported, numeric] = globalThis.purchaseCsv;
+    assert.deepEqual(exported.map((r) => r.document_number), ["Б-456","А-123","В-789"]);
+    assert.equal(exported[0].morning_amount, "-1,2");
+    assert.equal(exported[1].morning_amount, "0");
+    assert.equal(exported[1].lot_delta, "20,10");
+    assert.equal(exported[1].stock_percent, "26,05");
+    assert.equal(exported[2].morning_amount, null);
+    assert.ok(numeric.includes("lot_delta"));
+    assert.ok(!columns.some((c) => c.key === "weekly_delta"));
+    const sorted = renderWarehouse(rows, "sort=lot_asc");
+    assert.ok(sorted.indexOf("А-123") < sorted.indexOf("Б-456") && sorted.indexOf("Б-456") < sorted.indexOf("В-789"));
+    const filtered = renderWarehouse(rows, "store=store-c");
+    assert.match(filtered, /В-789/);
+    assert.doesNotMatch(filtered, /А-123|Б-456/);
+  } finally {
+    delete globalThis.purchaseTestSearch;
+    delete globalThis.purchaseCsv;
+    delete globalThis.purchaseTestButtons;
+  }
+});
+
+test("multiple previous invoices show their count, with no percentage for a zero baseline", () => {
+  try {
+    const zero = { ...local, previous: { ...local.previous, price: "0" }, prev_count: 2, percent:null };
+    const html = renderWarehouse([zero]);
+    assert.match(html, /накладных 2/);
+    assert.match(html, /База 0 ₽/);
+    assert.doesNotMatch(html, /Infinity|NaN/);
+    assert.doesNotMatch(renderWarehouse([zero], "threshold=1"), /А-123/);
+  } finally {
+    delete globalThis.purchaseTestSearch;
+  }
+});
+
+test("restricted balances cannot appear in the table, CSV or exact-invoice history", () => {
+  const restricted = { ...local, stock_price: "754321", morning_amount: "112233", stock_reason: "restricted", morning_reason: "restricted" };
+  globalThis.purchaseTestButtons = new Map();
+  try {
+    const html = renderWarehouse([restricted]);
+    assert.doesNotMatch(html, /754.?321|112.?233|Остаток в 09:00 МСК/);
+    globalThis.purchaseTestButtons.get("CSV · все найденные")();
+    assert.doesNotMatch(JSON.stringify(globalThis.purchaseCsv[2]), /754321|112233|morning_amount|stock_price/);
+    globalThis.purchaseTestReport = restricted;
+    const details = renderDetails(restricted, "department_id=cafe&store_id=bad&document_id=bad", "warehouse");
+    assert.doesNotMatch(details, /754.?321|112.?233|Остаток в 09:00 МСК|Средневзвешенная/);
+    const query = new URL(globalThis.purchaseTestCalls.at(-1), "https://test.local").searchParams;
+    assert.equal(query.get("kind"), "warehouse");
+    assert.equal(query.get("department_id"), "cafe");
+    assert.deepEqual(query.getAll("store_id"), ["store-a"]);
+    assert.deepEqual(query.getAll("document_id"), ["invoice-a"]);
+  } finally {
+    delete globalThis.purchaseTestSearch;
+    delete globalThis.purchaseCsv;
+    delete globalThis.purchaseTestButtons;
+  }
+});
+
+test("overview ranks positive lot changes in roubles across distinct stores, not unit percentages", () => {
+  const html = renderLeaders([local, { ...local, store: "Бар", store_id: "bar", document_id: "b", percent: "1", lot_delta: "500" }, { ...local, store: "Фильтр", lot_delta: "-3" }]);
+  assert.ok(html.indexOf("Бар") < html.indexOf("Учебная кухня"));
+  assert.match(html, /\+500 ₽/);
+  assert.doesNotMatch(html, /Фильтр|\+20%/);
+});
+
+test("old /me and disabled flag both keep network prices even for warehouse URLs", () => {
+  try {
+    globalThis.purchaseTestSearch = "kind=warehouse&store=abc&sort=lot_desc";
+    for (const enabled of [undefined, false]) {
+      renderReport("all", { status: "ready" });
+      globalThis.purchaseTestWorkspace.meta.warehouse_purchases_enabled = enabled;
+      globalThis.purchaseTestCalls = [];
+      const html = render();
+      assert.match(globalThis.purchaseTestCalls[0], /kind=receipts/);
+      assert.doesNotMatch(globalThis.purchaseTestCalls[0], /store|warehouse/);
+      assert.match(html, /За неделю, ₽/);
+      assert.doesNotMatch(html, /Остаток в 09:00 МСК/);
+    }
+    const top = renderLeaders([local], "unlinked");
+    assert.match(top, /Топ-5 роста закупочных цен/);
+    assert.match(top, /\+20%/);
+    assert.doesNotMatch(top, /За партию/);
+  } finally {
+    delete globalThis.purchaseTestSearch;
+  }
+});
+
+test("an open warehouse view reloads after 09:00 Moscow and does not poll weekly impact", (t) => {
+  t.mock.timers.enable({ apis:["Date", "setInterval"], now:Date.parse("2026-12-22T05:57:00Z") });
+  const previous = { document: globalThis.document, window: globalThis.window };
+  let stop, calls = 0;
+  try {
+    globalThis.document = Object.assign(new EventTarget(), { hidden:false });
+    globalThis.window = globalThis;
+    globalThis.purchaseTestEffect = (effect) => { stop = effect(); };
+    globalThis.purchaseTestLoadState = { reload: () => calls++ };
+    renderWarehouse([local]);
+    t.mock.timers.tick(120_000);
+    assert.equal(calls, 0);
+    t.mock.timers.tick(120_000);
+    assert.equal(calls, 1);
+  } finally {
+    stop?.();
+    Object.assign(globalThis, previous);
+    delete globalThis.purchaseTestEffect;
+    delete globalThis.purchaseTestLoadState;
+    delete globalThis.purchaseTestSearch;
+  }
+});
 test("changing server filters shows loading until the matching report arrives and retains rows during its refresh", () => {
   try {
     globalThis.purchaseTestSearch = "recent_only=false";

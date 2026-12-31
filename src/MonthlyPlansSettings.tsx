@@ -1,193 +1,125 @@
-import { useEffect, useState } from "react";
-import {
-  Alert,
-  Button,
-  Group,
-  Loader,
-  NumberInput,
-  SimpleGrid,
-  Stack,
-  Text,
-  TextInput,
-} from "@mantine/core";
-import { api, money } from "./api";
+import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Alert, Button, Group, Loader, NumberInput, SimpleGrid, Stack, Text, TextInput } from "@mantine/core";
+import { api, getDisplayTimeZone, money } from "./api";
+import { useWorkspace } from "./App";
+import { useData } from "./useData";
+import { plansPath, type PlansResponse } from "./overviewModel";
 
-type DeptPlan = {
-  department_id: string;
-  department: string;
-  actual_revenue: string;
-  revenue_target: string | null;
-  food_cost_pct_target: string | null;
-  avg_check_target: string | null;
-};
+type DeptPlan = PlansResponse["departments"][number];
 
-type PlansData = {
-  month: string;
-  departments: DeptPlan[];
-};
-
-export function MonthlyPlansSettings() {
-  const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
-  const [data, setData] = useState<PlansData | null>(null);
-  const [drafts, setDrafts] = useState<
-    Record<string, { revenue: string; fc: string; avg: string }>
-  >({});
-  const [loading, setLoading] = useState(true);
-  const [busyId, setBusyId] = useState<string | null>(null);
+function DepartmentPlan({ month, dept }: { month: string; dept: DeptPlan }) {
+  const [revenue, setRevenue] = useState<string | number>(dept.revenue_target ?? "");
+  const [foodCost, setFoodCost] = useState<string | number>(dept.food_cost_pct_target ?? "");
+  const [average, setAverage] = useState<string | number>(dept.avg_check_target ?? "");
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [saved, setSaved] = useState(false);
 
-  async function load(targetMonth: string) {
-    setLoading(true);
+  async function save() {
+    setBusy(true);
     setError("");
-    try {
-      const res = await api<PlansData>(
-        `/plans?month=${encodeURIComponent(targetMonth)}`,
-      );
-      setData(res);
-      setDrafts(
-        Object.fromEntries(
-          res.departments.map((d) => [
-            d.department_id,
-            {
-              revenue: d.revenue_target ?? "",
-              fc: d.food_cost_pct_target ?? "",
-              avg: d.avg_check_target ?? "",
-            },
-          ]),
-        ),
-      );
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    if (/^\d{4}-\d{2}$/.test(month)) void load(month);
-  }, [month]);
-
-  async function save(dept: DeptPlan) {
-    const draft = drafts[dept.department_id];
-    if (!draft) return;
-    setBusyId(dept.department_id);
-    setError("");
-    setNotice("");
+    setSaved(false);
     try {
       await api("/management/plans", {
         method: "POST",
         body: JSON.stringify({
           department_id: dept.department_id,
           month,
-          revenue_target: draft.revenue === "" ? null : Number(draft.revenue),
-          food_cost_pct_target: draft.fc === "" ? null : Number(draft.fc),
-          avg_check_target: draft.avg === "" ? null : Number(draft.avg),
+          revenue_target: revenue === "" ? null : revenue,
+          food_cost_pct_target: foodCost === "" ? null : foodCost,
+          avg_check_target: average === "" ? null : average,
         }),
       });
-      setNotice(`План на ${month} для «${dept.department}» сохранён.`);
-      await load(month);
+      setSaved(true);
     } catch (e) {
       setError((e as Error).message);
     } finally {
-      setBusyId(null);
+      setBusy(false);
     }
   }
+
+  return (
+    <div className="management-card">
+      <Stack gap="xs">
+        <Group justify="space-between">
+          <Text fw={600}>{dept.department}</Text>
+          <Text size="xs" c="dimmed">
+            {dept.actual_revenue == null || !dept.loaded_days
+              ? "Фактическая выручка пока недоступна"
+              : `Факт за ${month} · ${money(dept.actual_revenue)} ₽`}
+            {" "}· Загружено дней {dept.loaded_days} из {dept.days_in_month}
+          </Text>
+        </Group>
+        <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm" onChange={() => setSaved(false)}>
+          <NumberInput
+            label="План выручки, ₽"
+            min={0} decimalScale={2} max={999999999999.99}
+            value={revenue} disabled={busy} onChange={setRevenue}
+          />
+          <NumberInput
+            label="Целевой Food Cost, %"
+            min={0} max={100} decimalScale={2}
+            value={foodCost} disabled={busy} onChange={setFoodCost}
+          />
+          <NumberInput
+            label="Целевой средний чек, ₽"
+            min={0} decimalScale={2} max={9999999999.99}
+            value={average} disabled={busy} onChange={setAverage}
+          />
+        </SimpleGrid>
+        <Group justify="flex-end">
+          <Button size="xs" loading={busy} onClick={() => void save()}>Сохранить</Button>
+        </Group>
+        {error && <Alert color="red">{error}</Alert>}
+        {saved && <Text size="sm" c="teal" role="status">Изменения за {month} сохранены.</Text>}
+      </Stack>
+    </div>
+  );
+}
+
+export function MonthlyPlansSettings() {
+  const { meta } = useWorkspace();
+  const [search, setSearch] = useSearchParams();
+  const today = meta.today ?? new Intl.DateTimeFormat("sv-SE", {
+    timeZone: getDisplayTimeZone(),
+  }).format(new Date());
+  const month = search.get("month") ?? today.slice(0, 7);
+  const path = plansPath(month);
+  const state = useData<PlansResponse>(path);
+  // A stale response from the previous month must never be editable under a new date.
+  const data = state.data?.month === month && path ? state.data : null;
 
   return (
     <Stack gap="md">
       <Group justify="space-between" wrap="wrap">
         <Text size="sm" c="dimmed">
-          Месячные цели по выручке, food cost % и среднему чеку отображаются на
-          главной странице «Обзор» с прогнозом выполнения.
+          Цели и прогноз выполнения видны в «Обзоре». Сохраняйте план каждого заведения отдельно.
+          Чтобы убрать цель, очистите её поле.
         </Text>
         <TextInput
           type="month"
           aria-label="Месяц плана"
-          value={month}
-          onChange={(e) => setMonth(e.currentTarget.value)}
+          value={path ? month : ""}
+          onChange={(e) => {
+            const next = new URLSearchParams(search);
+            next.set("month", e.currentTarget.value);
+            setSearch(next, { replace: true });
+          }}
         />
       </Group>
-      {error && <Alert color="red">{error}</Alert>}
-      {notice && <Alert color="teal">{notice}</Alert>}
-      {loading ? (
-        <Loader size="sm" />
-      ) : (
-        data?.departments.map((dept) => {
-          const draft = drafts[dept.department_id] ?? {
-            revenue: "",
-            fc: "",
-            avg: "",
-          };
-          return (
-            <div key={dept.department_id} className="management-card">
-              <Stack gap="xs">
-                <Group justify="space-between">
-                  <Text fw={600}>{dept.department}</Text>
-                  <Text size="xs" c="dimmed">
-                    Факт за {month}: {money(dept.actual_revenue)} ₽
-                  </Text>
-                </Group>
-                <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
-                  <NumberInput
-                    label="План выручки, ₽"
-                    min={0}
-                    value={draft.revenue === "" ? "" : Number(draft.revenue)}
-                    onChange={(v) =>
-                      setDrafts((c) => ({
-                        ...c,
-                        [dept.department_id]: {
-                          ...draft,
-                          revenue: v === "" ? "" : String(v),
-                        },
-                      }))
-                    }
-                  />
-                  <NumberInput
-                    label="Целевой Food Cost, %"
-                    min={0}
-                    max={100}
-                    decimalScale={1}
-                    value={draft.fc === "" ? "" : Number(draft.fc)}
-                    onChange={(v) =>
-                      setDrafts((c) => ({
-                        ...c,
-                        [dept.department_id]: {
-                          ...draft,
-                          fc: v === "" ? "" : String(v),
-                        },
-                      }))
-                    }
-                  />
-                  <NumberInput
-                    label="Целевой средний чек, ₽"
-                    min={0}
-                    value={draft.avg === "" ? "" : Number(draft.avg)}
-                    onChange={(v) =>
-                      setDrafts((c) => ({
-                        ...c,
-                        [dept.department_id]: {
-                          ...draft,
-                          avg: v === "" ? "" : String(v),
-                        },
-                      }))
-                    }
-                  />
-                </SimpleGrid>
-                <Group justify="flex-end">
-                  <Button
-                    size="xs"
-                    loading={busyId === dept.department_id}
-                    onClick={() => void save(dept)}
-                  >
-                    Сохранить
-                  </Button>
-                </Group>
-              </Stack>
-            </div>
-          );
-        })
+      {!path && <Text size="sm">Выберите месяц плана.</Text>}
+      {state.error && (
+        <Alert color="red">
+          {state.error}{" "}
+          <Button size="xs" variant="subtle" onClick={state.reload}>Повторить</Button>
+        </Alert>
       )}
+      {state.loading && <Loader size="sm" />}
+      {data && !data.departments.length && <Text>Нет доступных заведений.</Text>}
+      {data?.departments.map((dept) => (
+        <DepartmentPlan key={month + dept.department_id} month={month} dept={dept} />
+      ))}
     </Stack>
   );
 }

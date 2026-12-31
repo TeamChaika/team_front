@@ -1070,7 +1070,7 @@ pre {
     padding: 16px;
   }
   .date-filter label,
-  .reset-date {
+  .filterbar > .reset-date {
     display: none;
   }
   .login-art {
@@ -1115,9 +1115,6 @@ pre {
   }
   .sidebar.is-open {
     transform: translateX(0);
-  }
-  .sidebar-close-btn {
-    display: inline-flex;
   }
   .sidebar nav a,
   .profile-nav-link {
@@ -1633,6 +1630,11 @@ body:has(.tenant-owner-banner) .tenant-dashboard .sidebar {
     display: none;
   }
 }
+@media (max-width: 720px) {
+  .sidebar-close-btn {
+    display: inline-flex;
+  }
+}
 @media (min-width: 961px) {
   .app-shell .sidebar {
     transition: width 160ms ease;
@@ -1872,17 +1874,19 @@ body:has(.tenant-owner-banner) .tenant-dashboard .sidebar {
 }
 .action-center-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 10px;
   margin-bottom: 10px;
 }
 .action-center-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
   gap: 12px;
 }
 .action-card {
   display: flex;
+  min-width: 0;
   flex-direction: column;
   gap: 8px;
   padding: 14px 16px;
@@ -1921,11 +1925,22 @@ body:has(.tenant-owner-banner) .tenant-dashboard .sidebar {
   justify-content: space-between;
   gap: 8px;
 }
-.action-card-list li > span {
+.action-card-list li > span,
+.action-card-list small {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.action-card-list small {
   color: var(--muted);
+}
+.action-card-list strong {
+  white-space: nowrap;
+}
+.plan-fact-card .panel-heading {
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .action-card-link {
   display: inline-flex;

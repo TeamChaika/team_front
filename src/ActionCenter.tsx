@@ -9,17 +9,18 @@ import {
 } from "@tabler/icons-react";
 import { money } from "./api";
 import { useData } from "./useData";
+import { pendingLinks, type PendingDocuments } from "./overviewModel";
 
 type ActionCenterData = {
   generated_at: string;
-  pending_documents: {
-    available: boolean;
-    transfers: number;
-    writeoffs: number;
-    total: number;
-  };
+  pending_documents: PendingDocuments;
   top_price_increases: {
     product_id: string;
+    unit_id: string;
+    document_id: string;
+    store_id: string;
+    store: string;
+    lot_delta: string;
     product: string;
     unit: string;
     percent: string;
@@ -32,6 +33,7 @@ type ActionCenterData = {
       store: string;
       product: string;
       amount: string;
+      frozen?: boolean;
     }[];
   };
   sync_failures: {
@@ -52,15 +54,21 @@ export function ActionCenter({
     : `/action-center${query ? `?${query}` : ""}`;
   const state = useData<ActionCenterData>(path, true);
   const data = state.data;
-  if (tenant || !data) return null;
+  if (tenant) return null;
+  if (state.error) return (
+    <p className="section-note" role="alert">
+      Центр действий недоступен. {state.error}{" "}
+      <button className="inline-link" onClick={state.reload}>Повторить</button>
+    </p>
+  );
+  if (!data) return null;
 
-  const hasPendingDocs =
-    data.pending_documents.available && data.pending_documents.total > 0;
+  const pending = pendingLinks(data.pending_documents);
   const hasPriceJumps = data.top_price_increases.length > 0;
   const hasNegativeStock = data.negative_stock.count > 0;
   const hasSyncFailures = data.sync_failures.length > 0;
 
-  if (!hasPendingDocs && !hasPriceJumps && !hasNegativeStock && !hasSyncFailures)
+  if (!pending.length && !hasPriceJumps && !hasNegativeStock && !hasSyncFailures)
     return null;
 
   return (
@@ -70,45 +78,39 @@ export function ActionCenter({
         <span className="muted">Что требует внимания сейчас</span>
       </div>
       <div className="action-center-grid">
-        {hasPendingDocs && (
-          <Link
-            to={
-              data.pending_documents.transfers > 0 ? "/transfers" : "/writeoffs"
-            }
-            className="action-card"
-          >
+        {pending.length > 0 && (
+          <div className="action-card">
             <div className="action-card-top">
               <IconClipboardList size={17} />
               <span>Ждут согласования</span>
               <Badge color="cyan" variant="light" size="sm">
-                {data.pending_documents.total}
+                {pending.reduce((total, item) => total + item.count, 0)}
               </Badge>
             </div>
-            <p className="muted">
-              Перемещения: {data.pending_documents.transfers} · Списания:{" "}
-              {data.pending_documents.writeoffs}
-            </p>
-            <span className="action-card-link">
-              Открыть заявки <IconArrowUpRight size={13} />
-            </span>
-          </Link>
+            {pending.map((item) => (
+              <Link key={item.path} to={item.path} className="action-card-link">
+                {item.path === "/transfers" ? "Перемещения" : "Списания"} · {item.count}
+                <IconArrowUpRight size={13} />
+              </Link>
+            ))}
+          </div>
         )}
         {hasPriceJumps && (
           <Link to="/purchase-prices" className="action-card">
             <div className="action-card-top">
               <IconTrendingUp size={17} />
-              <span>Топ роста закупки</span>
+              <span>Подорожание за партию</span>
               <Badge color="orange" variant="light" size="sm">
                 +{Math.round(Number(data.top_price_increases[0].percent))}%
               </Badge>
             </div>
             <ul className="action-card-list">
               {data.top_price_increases.slice(0, 3).map((item) => (
-                <li key={item.product_id}>
-                  <span>{item.product}</span>
-                  <strong>
-                    +{Number(item.percent).toFixed(1)}% ({money(item.current_price)} ₽)
-                  </strong>
+                <li key={[item.product_id, item.unit_id, item.store_id, item.document_id].join("/")}>
+                  <span title={item.product + " · " + item.store}>
+                    {item.product}<small>{item.store}</small>
+                  </span>
+                  <strong>+{money(item.lot_delta)} ₽</strong>
                 </li>
               ))}
             </ul>
@@ -129,7 +131,10 @@ export function ActionCenter({
             <ul className="action-card-list">
               {data.negative_stock.items.slice(0, 3).map((item, idx) => (
                 <li key={idx}>
-                  <span>{item.product}</span>
+                  <span title={item.product + " · " + item.store}>
+                    {item.product}
+                    <small>{item.store}{item.frozen ? " · последние данные" : ""}</small>
+                  </span>
                   <strong>{Number(item.amount).toFixed(2)}</strong>
                 </li>
               ))}
