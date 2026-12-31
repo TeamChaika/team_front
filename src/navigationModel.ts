@@ -22,7 +22,7 @@ export const NAV_GROUPS: readonly NavGroupSpec[] = [
   {
     id: "operations",
     label: "Документы и склад",
-    paths: ["/invoices", "/outgoing", "/transfers", "/writeoffs", "/balances"],
+    paths: ["/invoices", "/outgoing", "/transfers", "/writeoffs", "/inventories", "/balances"],
   },
   {
     id: "finance",

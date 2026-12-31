@@ -6,6 +6,7 @@ import { IconMessageCircle } from "@tabler/icons-react";
 import { api } from "./api";
 import { useAssistant } from "./AssistantContext";
 import { useWorkspace } from "./App";
+import { inventoryContext } from "./inventoryModel";
 import { priceAssistantContext } from "./assistantModel";
 import { purchasePriceFilters } from "./purchasePriceReport";
 import { PurchaseAssistant, type AssistantSource } from "./PurchaseAssistant";
@@ -19,11 +20,15 @@ export function AssistantToggle() {
   const location = useLocation();
   const workspace = useWorkspace();
   function open() {
-    if (location.pathname === "/purchase-prices" && workspace.reports.warehouseAssistant) {
+    if (/^\/inventories\/?$/.test(location.pathname)) {
+      assistant.open(inventoryContext(workspace, new URLSearchParams(window.location.search)), "Инвентаризации");
+    } else if (location.pathname === "/purchase-prices" && workspace.reports.warehouseAssistant) {
       const filters = purchasePriceFilters(new URLSearchParams(location.search), true);
       assistant.open(priceAssistantContext(filters, workspace.query()));
     } else {
-      assistant.open();
+      assistant.open(assistant.request.context.inventory ? {
+        product: null, kind: "unlinked", exclude_household: true, recent_only: true, mode: "analytics",
+      } : undefined);
     }
   }
   return (
