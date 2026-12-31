@@ -46,6 +46,7 @@ import {
 import {
   IconChartBar,
   IconReportMoney,
+  IconClipboardList,
   IconLayoutDashboard,
   IconReceipt,
   IconArrowsExchange,
@@ -131,6 +132,7 @@ const loadOverview = () => import("./Overview");
 const Overview = lazy(() =>
   loadOverview().then((module) => ({ default: module.Overview })),
 );
+const InventoryPage = lazy(() => import("./InventoryPage"));
 const MenuEngineeringPage = lazy(() => import("./MenuEngineeringPage"));
 import { KITCHEN_HEATMAP_PATH } from "./kitchenHeatmap";
 import { canViewShiftNow } from "./shiftNowModel";
@@ -193,6 +195,7 @@ const routePrefetchers: Record<string, () => Promise<unknown>> = {
   "/transfers": () => import("./DocumentsPage"),
   "/writeoffs": () => import("./DocumentsPage"),
   "/charts": () => import("./ChartCatalog"),
+  "/inventories": () => import("./InventoryPage"),
   "/balances": () => import("./BalancesPage"),
   "/management": () => import("./ManagementPage"),
   "/profile": () => import("./ProfilePage"),
@@ -211,6 +214,7 @@ export const sections = [
   { path: "/", title: "Обзор", icon: IconLayoutDashboard },
   { path: "/indicators", title: "Показатели", icon: IconActivity },
   { path: "/sales", title: "Продажи", icon: IconChartBar },
+  { path: "/inventories", title: "Инвентаризации", icon: IconClipboardList },
   { path: "/menu-engineering", title: "Анализ меню ABC/XYZ", icon: IconChefHat },
   { path: "/shift-now", title: "Смена сейчас", icon: IconClockHour4 },
   { path: "/profit-loss", title: "Прибыли и убытки", icon: IconReportMoney },
@@ -412,7 +416,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { colorScheme, setColorScheme } = useMantineColorScheme();
-  const initialPeriod = parsePeriodFromSearch(location.search);
+  const initialPeriod = location.pathname.startsWith("/inventories") ? null : parsePeriodFromSearch(location.search);
   const [start, setStart] = useState(initialPeriod?.start ?? ""),
     [end, setEnd] = useState(initialPeriod?.end ?? ""),
     [mobile, setMobile] = useState(false),
@@ -432,6 +436,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
   const overviewWorkspace = location.pathname === "/";
   const salesWorkspace = location.pathname === "/sales" || location.pathname === "/sales/";
   const menuWorkspace = /^\/menu-engineering\/?$/.test(location.pathname);
+
   const reportWorkspace = overviewWorkspace || salesWorkspace || menuWorkspace;
   const archiveScope = reportWorkspace || location.pathname === "/indicators";
   const scope = venueScope(
@@ -783,10 +788,14 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
     canManageIntegrations ||
     tenant?.ownerSetupAvailable ||
     (meta.can_manage && tenantSectionReady(featureReadiness, "management"));
+  const inventoryAllowed = !tenant && meta.user.role === "owner" &&
+    meta.warehouse_scope?.mode !== "selected" &&
+    ["balances", "purchase-prices", "invoices", "writeoffs", "sales", "charts"].every((key) => allowed.includes(key));
   const availableSections = sections.filter((s) =>
     tenant?.setupOnly
       ? s.path === "/management" &&
         (tenant.ownerSetupAvailable || meta.can_manage || canManageIntegrations)
+      : s.path === "/inventories" ? inventoryAllowed
       : s.path === "/menu-engineering"
         ? reports.menuEngineering
         : s.path === "/shift-now"
@@ -806,6 +815,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
     : currentSection === "profile"
       ? (!tenant || tenant.fullDashboard === true) &&
         tenantSectionReady(featureReadiness, "profile")
+      : currentSection === "inventories" ? inventoryAllowed
       : currentSection === "menu-engineering"
         ? reports.menuEngineering
         : currentSection === "shift-now"
@@ -1230,7 +1240,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
               </header>
               {currentAllowed &&
                 location.pathname !== KITCHEN_HEATMAP_PATH &&
-                location.pathname !== "/shift-now" &&
+                location.pathname !== "/shift-now" && currentSection !== "inventories" &&
                 (tenant || currentSection !== "charts") &&
                 !commercialWorkspace &&
                 !(
@@ -1645,6 +1655,9 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                           path="/purchase-prices"
                           element={<PurchasePrices tenant={Boolean(tenant)} />}
                         />
+                        <Route path="/inventories" element={
+                          inventoryAllowed && <InventoryPage />
+                        } />
                         <Route path="/balances" element={<BalancesPage />} />
                         <Route path="/status" element={<StatusPage />} />
                         <Route
@@ -1685,6 +1698,7 @@ function WorkspaceApp({ tenant }: { tenant?: TenantDashboardOptions }) {
                                 "/management",
                                 "/indicators",
                                 "/status",
+                                "/inventories",
                                 "/balances",
                                 "/purchase-prices",
                               ].includes(s.path),

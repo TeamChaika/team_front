@@ -154,7 +154,7 @@ export function PurchaseAssistant({
   const activeMode = currentContext.mode ?? "purchases";
   const warehouse = currentContext.kind === "warehouse";
   const owner = workspace.meta.profit_loss_access === "owner";
-  const briefing = owner && allowedSections.includes("overview") && reports.analyticsAssistant;
+  const briefing = !currentContext.inventory && owner && allowedSections.includes("overview") && reports.analyticsAssistant;
   const canSeeStock = allowedSections.includes("balances");
   const selectedProduct = warehouse && currentContext.warehouse_product;
   const filtered = selectedProduct || currentContext.warehouse_store ||
@@ -164,7 +164,11 @@ export function PurchaseAssistant({
     ? ["Где партия сильнее всего подорожала к прошлой закупке?",
        ...(canSeeStock ? ["Как изменилась цена относительно остатка и сколько товара было в 09:00?"] : [])]
     : ["Какие товары сильнее всего подорожали?"];
-  const suggestions = currentContext.product
+  const suggestions = currentContext.inventory
+    ? currentContext.warehouse_product
+      ? ["Проверь движения товара и его техкарты", "Покажи недостачи товара по документам"]
+      : ["Топ-20 недостач после зачёта излишков", "Какие недостачи повторяются по месяцам?", "Где возможна пересортица?", "Какой процент недостач от товарного расхода?"]
+    : currentContext.product
     ? [
         "Объясни изменение цены этого товара",
         "На какие блюда и затраты за неделю это влияет?",
@@ -261,7 +265,7 @@ export function PurchaseAssistant({
             : (productName ?? (warehouse && activeMode === "purchases"
               ? (filtered ? "По фильтрам отчёта" : "По складам") : "Вся доступная сеть"))}
         </span>
-        {!chat && !context.product && reports.analyticsAssistant && reports.purchaseAssistant && (
+        {!chat && !context.product && !context.inventory && reports.analyticsAssistant && reports.purchaseAssistant && (
           <SegmentedControl
             size="xs"
             disabled={!!pending || loadingChat}
@@ -319,8 +323,10 @@ export function PurchaseAssistant({
             </span>
             {activeMode === "analytics" ? (
               <>
-                <h3>Что проверить в отчётах?</h3>
-                <p>Укажите период в вопросе или выберите подсказку ниже.</p>
+                <h3>{currentContext.inventory ? "Что проверить в инвентаризациях?" : "Что проверить в отчётах?"}</h3>
+                <p>{currentContext.inventory
+                  ? [currentContext.inventory.start, currentContext.inventory.end, currentContext.inventory.side].filter(Boolean).join(" · ")
+                  : "Укажите период в вопросе или выберите подсказку ниже."}</p>
               </>
             ) : warehouse ? (
               <>

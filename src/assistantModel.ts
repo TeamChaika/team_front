@@ -7,6 +7,7 @@ export type AssistantSelection = {
   kind?: string;
 };
 export type AssistantContext = {
+  inventory?: { start: string; end: string; side: "" | "Бар" | "Кухня" };
   product: AssistantSelection | null;
   kind: string;
   exclude_household: boolean;
@@ -92,6 +93,7 @@ export function sourceAllowed(
     return path.startsWith("/invoices/") && sections.includes("invoices");
   if (source.kind !== "link") return false;
   if (path === "/menu-engineering") return menuEngineering;
+  if (path === "/inventories") return sections.includes("balances") && sections.includes("charts");
   if (path === "/shift-now") return sections.includes("sales");
   if (path === "/") return sections.includes("overview");
   return (
